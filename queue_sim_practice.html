@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待ち行列シミュレーター（実践編）</title>
+<style>
+  body { font-family: "Yu Gothic", sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+  .container { max-width: 1100px; margin: auto; }
+  h1 { text-align: center; }
+  .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+  .panel h2 { margin-top: 0; }
+  .info-box { background: #eef5ff; padding: 14px 18px; border-radius: 10px; margin-top: 12px; }
+  .try-box { background: #e8f5e9; padding: 14px 18px; border-radius: 10px; margin-top: 16px; }
+  .task-box { background: #fff8e1; border-left: 5px solid #f9a825; padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; }
+  .task-box h3 { margin: 0 0 8px; color: #f57f17; }
+  button { padding: 12px 20px; font-size: 15px; border: none; border-radius: 8px; cursor: pointer; background: #4a90e2; color: white; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  button.io { background: #27ae60; }
+  button.warn { background: #e67e22; }
+  button.ghost { background: #ccc; color: #333; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: #4a90e2; color: white; padding: 10px 8px; text-align: center; }
+  td { padding: 10px 8px; border-bottom: 1px solid #ddd; text-align: center; }
+  tr:nth-child(even) td { background: #f0f7ff; }
+  code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 700px) { .three-col { grid-template-columns: 1fr !important; } }
+
+  /* ---- controls ---- */
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .settings { background: #fbfcfe; border: 1px solid #ddd; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+  .settings-title { font-size: 14px; font-weight: bold; color: #555; margin-bottom: 8px; }
+  .settings-row { display: flex; gap: 8px 22px; flex-wrap: wrap; align-items: center; font-size: 15px; }
+  .settings input[type="number"] { width: 64px; font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; text-align: center; }
+  .cond-text { font-size: 14px; color: #666; margin: 0 0 12px; }
+
+  /* ---- table ---- */
+  .tbl-wrap { overflow-x: auto; margin-bottom: 14px; }
+  .unk { color: #bbb; }
+  tr.just td { background: #fff3c4 !important; }
+  td.num-given { color: #2c3e9e; font-weight: bold; }
+
+  /* ---- log ---- */
+  .log-area { background: #fbfcfe; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; max-height: 280px; overflow-y: auto; margin-bottom: 14px; font-size: 14px; line-height: 1.7; }
+  .log-area .placeholder { color: #999; }
+  .entry { padding: 6px 0 8px; border-bottom: 1px dashed #ddd; }
+  .entry:last-child { border-bottom: none; }
+  .entry-title { font-weight: bold; color: #2c3e9e; }
+  .entry div.line { padding-left: 12px; }
+  .entry .hl { color: #c0392b; font-weight: bold; }
+
+  /* ---- chart ---- */
+  .chart-scroll { overflow-x: auto; border: 1px solid #ddd; border-radius: 8px; background: #fbfcfe; margin-bottom: 8px; }
+  .chart-scroll svg { display: block; width: 100%; min-width: 640px; }
+  .legend { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13.5px; color: #555; margin-bottom: 14px; }
+  .legend .sw { display: inline-block; width: 18px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ---- results ---- */
+  #results { display: none; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+  .res-card { flex: 1 1 260px; border-radius: 10px; padding: 14px 16px; border-left: 5px solid; }
+  .res-card h3 { margin: 0 0 6px; font-size: 15px; }
+  .res-card .big { font-size: 28px; font-weight: bold; margin: 2px 0 6px; }
+  .res-card .sub { font-size: 13.5px; color: #555; line-height: 1.6; }
+  .res-1 { background: #f0f7ff; border-color: #4a90e2; } .res-1 h3, .res-1 .big { color: #2c3e9e; }
+  .res-2 { background: #e8f5e9; border-color: #27ae60; } .res-2 h3, .res-2 .big { color: #1a5c2a; }
+  .res-3 { background: #fff3e0; border-color: #e67e22; } .res-3 h3, .res-3 .big { color: #7f3300; }
+
+  .h-sub { margin: 18px 0 8px; font-weight: bold; color: #555; }
+
+  select { font-size: 15px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; background: white; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 12px; font-weight: bold; color: white; }
+  .sub-note { font-size: 12px; color: #666; }
+  .res-grid { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+  .res-4 { background: #f0f7ff; border-color: #4a90e2; } .res-4 h3, .res-4 .big { color: #2c3e9e; }
+  details.compact-box { border: 1px solid #ddd; border-radius: 8px; background: #fbfcfe; padding: 10px 14px; margin-top: 12px; }
+  details.compact-box > summary { cursor: pointer; font-weight: bold; color: #444; }
+  .nav-link { text-align: center; margin: -6px 0 16px; font-size: 14px; }
+  .nav-link a { color: #2c3e9e; }
+  th { white-space: nowrap; }
+  td.left { text-align: left; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>待ち行列シミュレーター（実践編）</h1>
+
+  <!-- ① 改善策 -->
+  <div class="panel">
+    <h2>① レジの混雑を解決しよう</h2>
+    <div class="task-box">
+      <h3>📝 問題</h3>
+      <div>あるスーパーのレジが、お昼どきになると混んで困っています。今のレジは<strong>1台</strong>で、客は<span id="probInt">2〜5</span>分おきに到着し、会計に<span id="probSvc">3〜9</span>分かかります。このままだと、客の待ち時間は平均で約11分、長い人は20分以上になります。<br>
+      <strong>「待ち時間の平均を5分以下」</strong>にするためにはどうすればよいか、考えましょう。</div>
+    </div>
+
+    <div class="info-box" style="margin-bottom:16px;">
+      <strong>コンテンツの使い方</strong>
+      <ol style="margin:6px 0 0; padding-left:22px;">
+        <li>「🎲 乱数で新しい数字を作る」を押すと、客のデータが変わります。</li>
+        <li>「レジ台数」と「自動精算機」を選ぶと、結果と図が変わります。</li>
+        <li>条件を比べるときは、客のデータは変えずに、台数だけを変えます。</li>
+      </ol>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnImpRandom" class="io">🎲 乱数で新しい数字を作る</button>
+      <span style="font-size:14px; color:#555;">（客のデータが変わります）</span>
+    </div>
+    <div class="settings" style="margin:0 0 14px;">
+      <div class="settings-title">⚙️ 客の条件（お店は自由に決められない）</div>
+      <div class="settings-row">
+        <label>客の人数 <input type="number" id="impN" value="10" min="2" max="50"> 人</label>
+        <label>到着間隔 <input type="number" id="impIntMin" value="2" min="1" max="60">〜<input type="number" id="impIntMax" value="5" min="1" max="60"> 分</label>
+        <label>サービス時間 <input type="number" id="impSvcMin" value="3" min="1" max="60">〜<input type="number" id="impSvcMax" value="9" min="1" max="60"> 分</label>
+      </div>
+    </div>
+
+    <div class="settings">
+      <div class="settings-title">🛠️ お店が決められる条件（自由に変えられる）</div>
+      <div class="settings-row">
+        <label>レジ台数：
+          <select id="impRegisters">
+            <option value="1" selected>1台</option>
+            <option value="2">2台</option>
+            <option value="3">3台</option>
+          </select>
+        </label>
+        <label>自動精算機：
+          <select id="impKioskCount">
+            <option value="0" selected>0台（なし）</option>
+            <option value="1">1台</option>
+            <option value="2">2台</option>
+            <option value="3">3台</option>
+            <option value="4">4台</option>
+            <option value="5">5台</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="info-box">
+      <strong>言葉とルール</strong>
+      <ul style="margin:6px 0 0; padding-left:20px;">
+        <li><strong>待ち時間</strong>：レジを待った時間 ＋ 精算機を待った時間</li>
+        <li><strong>自動精算機がないとき</strong>：レジですべて行う（支払いも含む）</li>
+        <li><strong>自動精算機があるとき</strong>：レジでは品物を通すだけ（時間は2分短くなる。最短1分）。そのあと、空いている精算機で、支払いを<strong>2分</strong>で行う</li>
+      </ul>
+    </div>
+
+    <p class="cond-text" style="display:none;" id="impDataText"></p>
+    <p class="cond-text" id="impCondText" style="margin-top:14px;"></p>
+
+    <div id="impResults" class="res-grid" style="margin-bottom:14px;">
+      <div class="res-card res-1">
+        <h3>最も多い待ち人数</h3>
+        <div class="big"><span id="impRes1Big"></span></div>
+      </div>
+      <div class="res-card res-2">
+        <h3>最も長い待ち時間</h3>
+        <div class="big"><span id="impRes2Big"></span></div>
+      </div>
+      <div class="res-card res-3">
+        <h3>待ち時間の平均</h3>
+        <div class="big"><span id="impRes3Big"></span></div>
+      </div>
+    </div>
+
+    <p class="h-sub">📊 待ち行列の図（1マス = 1分）</p>
+    <div class="chart-scroll" id="impChartScroll"></div>
+    <div class="legend" id="impLegend"></div>
+
+    <p class="h-sub" style="margin-top:16px;">📋 客ごとの時刻と待ち時間</p>
+    <div>
+      <div class="tbl-wrap" style="margin-bottom:0;">
+        <table id="impTable">
+          <thead>
+            <tr><th>客</th><th>到着</th><th>担当レジ</th><th>レジ開始→終了</th><th>レジ待ち</th><th>担当精算機</th><th>精算開始→終了</th><th>精算待ち</th><th>合計待ち</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ② コスト -->
+  <div class="panel">
+    <h2>② 追加コストを考えてみよう</h2>
+    <div class="task-box">
+      <h3>📝 やってみよう</h3>
+      <div>①で設定した台数にするために、今のレジ1台のままより、<strong>追加でいくらかかるか</strong>を確認しましょう。（今あるレジ1台分は、すでにあるので、計算に入れません）</div>
+    </div>
+
+    <p class="cond-text" id="costCondText" style="font-size:16px; color:#2c3e9e;"></p>
+
+    <div class="info-box" style="margin-bottom:14px;">
+      <strong>💰 追加コストの前提条件</strong>
+      <ul style="margin:6px 0 0; padding-left:20px;">
+        <li>買うお金（追加の初期コスト）：増やすレジ <strong>1台80万円</strong> ／ 自動精算機 <strong>1台40万円</strong></li>
+        <li>人件費：増やすレジ <strong>1台につき1万円 / 日</strong>（自動精算機は <strong>0円</strong>）</li>
+      </ul>
+    </div>
+
+    <div class="res-grid" style="margin-bottom:14px;">
+      <div class="res-card res-4">
+        <h3>追加の初期コストの合計</h3>
+        <div class="big" id="costTotalBig">0万円</div>
+        <div class="sub" id="costTotalSub"></div>
+      </div>
+      <div class="res-card res-3">
+        <h3>追加の人件費（1日あたり）</h3>
+        <div class="big" id="laborTotalBig">0万円 / 日</div>
+        <div class="sub" id="laborTotalSub"></div>
+      </div>
+    </div>
+
+    <p class="h-sub">計算の内訳</p>
+    <div class="tbl-wrap">
+      <table id="costTable">
+        <thead><tr><th>項目</th><th>単価</th><th>対象台数</th><th>小計</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const REG_COLORS = ['#c0560c', '#e67e22', '#f5b041'];
+  const KIOSK_COLORS = ['#8d5a14', '#a8741a', '#b9770e', '#7e5109', '#9c640c'];
+  function textOn(hex){ const n = parseInt(hex.slice(1), 16); const l = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l > 150 ? '#4a2c00' : '#fff'; }
+  const KIOSK_FIXED_TIME = 2;
+  const UNIT_PRICE_REGISTER = 80;
+  const UNIT_PRICE_KIOSK = 40;
+  const LABOR_COST_PER_ADDED_REGISTER = 1;
+  let impData = null;
+  let impDataLabel = '';
+
+  function simulateTwoStage(data, numRegisters, kioskCount){
+    const rows = [];
+    const regFreeAt = new Array(numRegisters).fill(0);
+    const kioskFreeAt = new Array(Math.max(1, kioskCount)).fill(0);
+
+    for(let i = 0; i < data.services.length; i++){
+      const arrival = i === 0 ? 0 : rows[i - 1].arrival + data.intervals[i];
+      const origService = data.services[i];
+
+      let bestReg = 0;
+      let foundAvailReg = regFreeAt[0] <= arrival;
+      for(let r = 1; r < numRegisters; r++){
+        const availNow = regFreeAt[r] <= arrival;
+        if(availNow && !foundAvailReg){
+          bestReg = r;
+          foundAvailReg = true;
+        } else if(!foundAvailReg && regFreeAt[r] < regFreeAt[bestReg]){
+          bestReg = r;
+        }
+      }
+
+      if(kioskCount <= 0){
+        const regDur = origService;
+        const regStart = Math.max(arrival, regFreeAt[bestReg]);
+        const regEnd = regStart + regDur;
+        regFreeAt[bestReg] = regEnd;
+        const regWait = regStart - arrival;
+
+        rows.push({
+          no: i + 1,
+          arrival,
+          register: bestReg + 1,
+          regStart,
+          regDur,
+          regEnd,
+          regWait,
+          hasKioskStep: false,
+          kioskNo: null,
+          kioskStart: regEnd,
+          kioskDur: 0,
+          kioskEnd: regEnd,
+          kioskWait: 0,
+          end: regEnd,
+          wait: regWait
+        });
+      } else {
+        const regDur = Math.max(1, origService - KIOSK_FIXED_TIME);
+        const regStart = Math.max(arrival, regFreeAt[bestReg]);
+        const regEnd = regStart + regDur;
+        regFreeAt[bestReg] = regEnd;
+        const regWait = regStart - arrival;
+
+        let bestKiosk = 0;
+        let foundAvailKiosk = kioskFreeAt[0] <= regEnd;
+        for(let k = 1; k < kioskCount; k++){
+          const availNow = kioskFreeAt[k] <= regEnd;
+          if(availNow && !foundAvailKiosk){
+            bestKiosk = k;
+            foundAvailKiosk = true;
+          } else if(!foundAvailKiosk && kioskFreeAt[k] < kioskFreeAt[bestKiosk]){
+            bestKiosk = k;
+          }
+        }
+        const kioskStart = Math.max(regEnd, kioskFreeAt[bestKiosk]);
+        const kioskEnd = kioskStart + KIOSK_FIXED_TIME;
+        kioskFreeAt[bestKiosk] = kioskEnd;
+        const kioskWait = kioskStart - regEnd;
+
+        rows.push({
+          no: i + 1,
+          arrival,
+          register: bestReg + 1,
+          regStart,
+          regDur,
+          regEnd,
+          regWait,
+          hasKioskStep: true,
+          kioskNo: bestKiosk + 1,
+          kioskStart,
+          kioskDur: KIOSK_FIXED_TIME,
+          kioskEnd,
+          kioskWait,
+          end: kioskEnd,
+          wait: regWait + kioskWait
+        });
+      }
+    }
+    return rows;
+  }
+
+  function queueCounts(rows, T){
+    const counts = [];
+    for(let t = 0; t < T; t++) counts.push(rows.filter(r => r.arrival <= t && t < r.start).length);
+    return counts;
+  }
+
+  function twoStageQueueCounts(rows, T){
+    const counts = [];
+    for(let t = 0; t < T; t++){
+      let c = 0;
+      for(const r of rows){
+        if(r.arrival <= t && t < r.regStart) c++;
+        if(r.hasKioskStep && r.regEnd <= t && t < r.kioskStart) c++;
+      }
+      counts.push(c);
+    }
+    return counts;
+  }
+
+  function randInt(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  function readImpSettings(){
+    function clampInt(el, lo, hi, def){
+      let v = parseInt(el.value, 10);
+      if(isNaN(v)) v = def;
+      v = Math.min(hi, Math.max(lo, v));
+      el.value = v;
+      return v;
+    }
+    const n = clampInt($('impN'), 2, 50, 10);
+    let iMin = clampInt($('impIntMin'), 1, 60, 2), iMax = clampInt($('impIntMax'), 1, 60, 5);
+    let sMin = clampInt($('impSvcMin'), 1, 60, 3), sMax = clampInt($('impSvcMax'), 1, 60, 9);
+    if(iMin > iMax){ [iMin, iMax] = [iMax, iMin]; $('impIntMin').value = iMin; $('impIntMax').value = iMax; }
+    if(sMin > sMax){ [sMin, sMax] = [sMax, sMin]; $('impSvcMin').value = sMin; $('impSvcMax').value = sMax; }
+    return { n, iMin, iMax, sMin, sMax };
+  }
+
+  function generateImpRandomData(){
+    const c = readImpSettings();
+    const intervals = [null], services = [];
+    for(let i = 0; i < c.n; i++){
+      if(i > 0) intervals.push(randInt(c.iMin, c.iMax));
+      services.push(randInt(c.sMin, c.sMax));
+    }
+    impData = { intervals, services };
+    $('probInt').textContent = `${c.iMin}〜${c.iMax}`;
+    $('probSvc').textContent = `${c.sMin}〜${c.sMax}`;
+    impDataLabel = `客データ：到着間隔 ${c.iMin}〜${c.iMax}分／サービス時間 ${c.sMin}〜${c.sMax}分（客${c.n}人）`;
+  }
+
+  function buildTwoStageChartSVG(rows, counts){
+    const n = rows.length;
+    const T = Math.max(1, ...rows.map(r => r.end));
+    const cell = T <= 40 ? 24 : Math.max(8, Math.floor(960 / T));
+    const labelW = 64, rowH = 30, top = 6, pad = 44;
+    const W = labelW + T * cell + pad;
+    const gridH = n * rowH;
+    const axisY = top + gridH + 16;
+    const stripY = top + gridH + 26;
+    const H = stripY + 34;
+    const x = t => labelW + t * cell;
+
+    let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:'Yu Gothic',sans-serif;">`;
+
+    for(let t = 0; t <= T; t++){
+      const strong = t % 5 === 0;
+      s += `<line x1="${x(t)}" y1="${top}" x2="${x(t)}" y2="${top + gridH}" stroke="${strong ? '#b8c4d4' : '#e3e8ee'}" stroke-width="1"/>`;
+    }
+    for(let i = 0; i <= n; i++){
+      s += `<line x1="${labelW}" y1="${top + i * rowH}" x2="${x(T)}" y2="${top + i * rowH}" stroke="#b8c4d4" stroke-width="1"/>`;
+    }
+
+    rows.forEach((r, i) => {
+      const y = top + i * rowH;
+      s += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" font-size="13" text-anchor="end" fill="#555">${r.no}人目</text>`;
+
+      if(r.regWait > 0){
+        s += `<rect x="${x(r.arrival)}" y="${y + 5}" width="${r.regWait * cell}" height="${rowH - 10}" fill="#bbdefb" stroke="#4a90e2" stroke-width="1"/>`;
+      }
+      const regColor = REG_COLORS[(r.register - 1) % REG_COLORS.length];
+      s += `<rect x="${x(r.regStart)}" y="${y + 5}" width="${r.regDur * cell}" height="${rowH - 10}" fill="${regColor}"/>`;
+      if(r.regDur * cell >= 28){
+        const txt = r.hasKioskStep ? `レ${r.regDur}` : `${r.regDur}分`;
+        s += `<text x="${x(r.regStart) + r.regDur * cell / 2}" y="${y + rowH / 2 + 4}" font-size="11" text-anchor="middle" fill="${textOn(regColor)}">${txt}</text>`;
+      }
+
+      if(r.hasKioskStep){
+        if(r.kioskWait > 0){
+          s += `<rect x="${x(r.regEnd)}" y="${y + 5}" width="${r.kioskWait * cell}" height="${rowH - 10}" fill="#e3f2fd" stroke="#1e88e5" stroke-width="1" stroke-dasharray="2,2"/>`;
+        }
+        const kioskColor = KIOSK_COLORS[(r.kioskNo - 1) % KIOSK_COLORS.length];
+        s += `<rect x="${x(r.kioskStart)}" y="${y + 5}" width="${r.kioskDur * cell}" height="${rowH - 10}" fill="${kioskColor}"/>`;
+        if(r.kioskDur * cell >= 26){
+          s += `<text x="${x(r.kioskStart) + r.kioskDur * cell / 2}" y="${y + rowH / 2 + 4}" font-size="11" text-anchor="middle" fill="${textOn(kioskColor)}">精${r.kioskNo}(${r.kioskDur})</text>`;
+        }
+      }
+    });
+
+    let step = 1;
+    while(step * cell < 28) step = step < 2 ? 2 : (step < 5 ? 5 : step * 2);
+    for(let t = 0; t <= T; t += step){
+      if(x(t) > x(T) - 18) continue;
+      s += `<text x="${x(t)}" y="${axisY}" font-size="11" text-anchor="middle" fill="#666">${t}</text>`;
+    }
+    s += `<text x="${x(T) + 16}" y="${axisY}" font-size="11" text-anchor="start" fill="#666">(分)</text>`;
+
+    s += `<text x="${labelW - 8}" y="${stripY + 22}" font-size="13" text-anchor="end" fill="#555">待ち人数</text>`;
+    const maxQ = Math.max(...counts);
+    counts.forEach((c, t) => {
+      const hot = maxQ > 0 && c === maxQ;
+      s += `<rect x="${x(t)}" y="${stripY}" width="${cell}" height="30" fill="${hot ? '#ffcdd2' : (c > 0 ? '#e3f2fd' : '#fafafa')}" stroke="#e3e8ee"/>`;
+      if(cell >= 12){
+        s += `<text x="${x(t) + cell / 2}" y="${stripY + 20}" font-size="${Math.min(13, cell - 3)}" text-anchor="middle" fill="${hot ? '#c0392b' : '#777'}" ${hot ? 'font-weight="bold"' : ''}>${c}</text>`;
+      }
+    });
+
+    s += `</svg>`;
+    return s;
+  }
+
+  function calcMetrics(rows, customCounts = null){
+    const n = rows.length;
+    const T = Math.max(1, ...rows.map(r => r.end));
+    const counts = customCounts || queueCounts(rows, T);
+    const maxQ = Math.max(...counts);
+    const maxWait = Math.max(...rows.map(r => r.wait));
+    const sumWait = rows.reduce((a, r) => a + r.wait, 0);
+    const avgWait = sumWait / n;
+    return { n, T, counts, maxQ, maxWait, sumWait, avgWait };
+  }
+
+  function renderImprovement(){
+    if(!impData) generateImpRandomData();
+    const numReg = parseInt($('impRegisters').value, 10);
+    const kioskCount = parseInt($('impKioskCount').value, 10);
+
+    const impRows = simulateTwoStage(impData, numReg, kioskCount);
+    $('impDataText').textContent = impDataLabel;
+    const impT = Math.max(1, ...impRows.map(r => r.end));
+    const impCounts = twoStageQueueCounts(impRows, impT);
+    const impMetrics = calcMetrics(impRows, impCounts);
+
+    const kioskDesc = kioskCount === 0
+      ? '自動精算機 なし'
+      : `自動精算機 ${kioskCount}台（支払い固定 ${KIOSK_FIXED_TIME}分）`;
+    $('impCondText').textContent = `比較条件：レジ ${numReg}台 ／ ${kioskDesc}（客${impRows.length}人）`;
+
+    $('impRes1Big').textContent = `${impMetrics.maxQ}人`;
+
+    $('impRes2Big').textContent = `${impMetrics.maxWait}分`;
+
+    const avgRounded = Math.round(impMetrics.avgWait * 100) / 100;
+    $('impRes3Big').textContent = (Math.abs(impMetrics.avgWait - avgRounded) < 1e-9 ? '' : '約') + avgRounded.toFixed(2).replace(/\.?0+$/, '') + '分';
+
+    const impTbody = document.querySelector('#impTable tbody');
+    impTbody.innerHTML = '';
+    impRows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const regColor = REG_COLORS[(r.register - 1) % REG_COLORS.length];
+
+      const kioskColor = r.hasKioskStep ? KIOSK_COLORS[(r.kioskNo - 1) % KIOSK_COLORS.length] : '#999';
+      const kioskNoCell = r.hasKioskStep
+        ? `<span class="tag" style="background:${kioskColor}; color:${textOn(kioskColor)};">精${r.kioskNo}</span>`
+        : `<span class="sub-note">－</span>`;
+
+      const kioskTimeCell = r.hasKioskStep
+        ? `${r.kioskStart}→${r.kioskEnd} <span class="sub-note">(${r.kioskDur}分)</span>`
+        : `<span class="sub-note">－</span>`;
+
+      const kioskWaitCell = r.hasKioskStep
+        ? `${r.kioskWait}分`
+        : `<span class="sub-note">－</span>`;
+
+      tr.innerHTML = `
+        <td>${r.no}</td>
+        <td>${r.arrival}分</td>
+        <td><span class="tag" style="background:${regColor}; color:${textOn(regColor)};">レ${r.register}</span></td>
+        <td>${r.regStart}→${r.regEnd} <span class="sub-note">(${r.regDur}分)</span></td>
+        <td>${r.regWait}分</td>
+        <td>${kioskNoCell}</td>
+        <td>${kioskTimeCell}</td>
+        <td>${kioskWaitCell}</td>
+        <td><b>${r.wait}分</b></td>
+      `;
+      impTbody.appendChild(tr);
+    });
+
+    $('impChartScroll').innerHTML = buildTwoStageChartSVG(impRows, impCounts);
+    let legendHtml = `<span><span class="sw" style="background:#bbdefb; border:1px solid #4a90e2;"></span>レジを待っている時間</span>`;
+    for(let r = 1; r <= numReg; r++){
+      const c = REG_COLORS[(r - 1) % REG_COLORS.length];
+      legendHtml += `<span><span class="sw" style="background:${c};"></span>レ${r}：レジ${r}で対応</span>`;
+    }
+    if(kioskCount > 0){
+      legendHtml += `<span><span class="sw" style="background:#e3f2fd; border:1px dashed #1e88e5;"></span>精算機を待っている時間</span>`;
+      for(let k = 1; k <= kioskCount; k++){
+        const kc = KIOSK_COLORS[(k - 1) % KIOSK_COLORS.length];
+        legendHtml += `<span><span class="sw" style="background:${kc};"></span>精${k}：精算機${k}で支払い（${KIOSK_FIXED_TIME}分）</span>`;
+      }
+    }
+    $('impLegend').innerHTML = legendHtml;
+
+    renderCost(numReg, kioskCount);
+  }
+
+  function renderCost(numReg, kioskCount){
+    const addedRegisters = Math.max(0, numReg - 1);
+    const regSubtotal = addedRegisters * UNIT_PRICE_REGISTER;
+    const kioskSubtotal = kioskCount * UNIT_PRICE_KIOSK;
+    const totalCost = regSubtotal + kioskSubtotal;
+    const laborDaily = addedRegisters * LABOR_COST_PER_ADDED_REGISTER;
+
+    $('costCondText').textContent = `①で設定している台数：レジ ${numReg}台 ／ 自動精算機 ${kioskCount}台`;
+    $('costTotalBig').textContent = `${totalCost.toLocaleString()}万円`;
+    $('costTotalSub').textContent = totalCost === 0
+      ? '追加の機材購入はありません。'
+      : `レジ増設 ${regSubtotal}万円 ＋ 自動精算機 ${kioskSubtotal}万円`;
+
+    $('laborTotalBig').textContent = `${laborDaily.toLocaleString()}万円 / 日`;
+    $('laborTotalSub').textContent = laborDaily === 0
+      ? '増設レジがないため、追加人件費はかかりません。'
+      : `増設レジ ${addedRegisters}台 × ${LABOR_COST_PER_ADDED_REGISTER}万円 / 日`;
+
+
+    const costTbody = document.querySelector('#costTable tbody');
+    costTbody.innerHTML = `
+      <tr>
+        <td class="left">追加の初期コスト：レジを増やす分（2台目以降）</td>
+        <td>${UNIT_PRICE_REGISTER}万円 / 台</td>
+        <td>${addedRegisters}台</td>
+        <td><b>${regSubtotal}万円</b></td>
+      </tr>
+      <tr>
+        <td class="left">追加の初期コスト：自動精算機</td>
+        <td>${UNIT_PRICE_KIOSK}万円 / 台</td>
+        <td>${kioskCount}台</td>
+        <td><b>${kioskSubtotal}万円</b></td>
+      </tr>
+      <tr style="background:#e3f0ff;">
+        <td colspan="3" style="text-align:right; font-weight:bold; color:#2c3e9e;">追加の初期コスト合計</td>
+        <td style="font-size:16px; font-weight:bold; color:#2c3e9e;">${totalCost.toLocaleString()}万円</td>
+      </tr>
+      <tr>
+        <td class="left">追加の人件費：レジを増やす分（2台目以降）</td>
+        <td>${LABOR_COST_PER_ADDED_REGISTER}万円 / 日・台</td>
+        <td>${addedRegisters}台</td>
+        <td><b>${laborDaily}万円 / 日</b></td>
+      </tr>
+      <tr>
+        <td class="left">追加の人件費：自動精算機</td>
+        <td>0万円 / 日・台</td>
+        <td>${kioskCount}台</td>
+        <td><b>0万円 / 日</b></td>
+      </tr>
+      <tr style="background:#fff3e0;">
+        <td colspan="3" style="text-align:right; font-weight:bold; color:#7f3300;">追加の人件費合計（1日あたり）</td>
+        <td style="font-size:16px; font-weight:bold; color:#7f3300;">${laborDaily.toLocaleString()}万円 / 日</td>
+      </tr>
+    `;
+  }
+
+  $('btnImpRandom').addEventListener('click', () => {
+    generateImpRandomData();
+    renderImprovement();
+  });
+
+  $('impRegisters').addEventListener('change', renderImprovement);
+  $('impKioskCount').addEventListener('change', renderImprovement);
+
+  generateImpRandomData();
+  renderImprovement();
+})();
+</script>
+</body>
+</html>

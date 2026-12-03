@@ -52,25 +52,29 @@
             // 8. Python実行ツール
             python: {
                 tool: 'https://h-miura-358.github.io/r8-joho1/python_runner.html' // ※公開時のファイル名に合わせてください
+            },
+            // 9. 待ち行列シミュレーター（基礎編／実践編）
+            queue: {
+                basic: '', // 基礎編のURL。空の場合は自動的にグレースケール（無効化）になります
+                practice: '' // 実践編のURL
             }
         };
 
         // ページ読み込み時に自動でURLを割り当て、空ならグレースケール化するスクリプト
         window.addEventListener('DOMContentLoaded', () => {
             Object.keys(LINK_SETTINGS).forEach(id => {
-                const buttons = [
-                    { element: document.getElementById(`${id}-tool`), url: LINK_SETTINGS[id].tool },
-                    { element: document.getElementById(`${id}-quiz`), url: LINK_SETTINGS[id].quiz }
-                ];
-
-                buttons.forEach(btn => {
-                    if (btn.element) {
+                const config = LINK_SETTINGS[id];
+                // tool/quiz や basic/practice など、項目ごとのキーをすべて自動で処理
+                Object.keys(config).forEach(key => {
+                    const element = document.getElementById(`${id}-${key}`);
+                    const url = config[key];
+                    if (element) {
                         // URLが空、または'#'の場合は無効化スタイルを適用
-                        if (!btn.url || btn.url === '#') {
-                            btn.element.href = 'javascript:void(0);'; // クリックしても何も起きないように
-                            btn.element.classList.add('btn-disabled');
+                        if (!url || url === '#') {
+                            element.href = 'javascript:void(0);'; // クリックしても何も起きないように
+                            element.classList.add('btn-disabled');
                         } else {
-                            btn.element.href = btn.url;
+                            element.href = url;
                         }
                     }
                 });
@@ -374,6 +378,31 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="sub-title">3. モデル化とシミュレーション</div>
+
+        <div class="grid-container">
+            <div class="card-row">
+                <div class="card-cell">
+                    <div class="card">
+                        <span class="card-tag tag-tech">モデル化・待ち行列</span>
+                        <h2>待ち行列シミュレーター</h2>
+                        <p>窓口の数や利用者の到着間隔・サービス時間を変化させながら、待ち行列モデルを使って行列の長さや待ち時間がどのように変わるかをシミュレーションします。</p>
+                        <div class="btn-container">
+                            <div class="btn-cell"><a href="#" id="queue-basic" class="btn btn-tool">💻 基礎編</a></div>
+                            <div class="btn-cell"><a href="#" id="queue-practice" class="btn btn-quiz">🚀 実践編</a></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-cell"></div>
+            </div>
+        </div>
+
+        <div class="sub-title">4. ネットワーク</div>
+
+        <div class="grid-container">
+            <!-- 今後、ネットワーク分野のコンテンツカードをここに追加してください -->
         </div>
 
         <div class="spacer"></div>

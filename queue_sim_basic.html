@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待ち行列シミュレーター（基礎編）</title>
+<style>
+  body { font-family: "Yu Gothic", sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+  .container { max-width: 1100px; margin: auto; }
+  h1 { text-align: center; }
+  .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+  .panel h2 { margin-top: 0; }
+  .info-box { background: #eef5ff; padding: 14px 18px; border-radius: 10px; margin-top: 12px; }
+  .try-box { background: #e8f5e9; padding: 14px 18px; border-radius: 10px; margin-top: 16px; }
+  .task-box { background: #fff8e1; border-left: 5px solid #f9a825; padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; }
+  .task-box h3 { margin: 0 0 8px; color: #f57f17; }
+  button { padding: 12px 20px; font-size: 15px; border: none; border-radius: 8px; cursor: pointer; background: #4a90e2; color: white; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  button.io { background: #27ae60; }
+  button.warn { background: #e67e22; }
+  button.ghost { background: #ccc; color: #333; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { background: #4a90e2; color: white; padding: 10px 8px; text-align: center; }
+  td { padding: 10px 8px; border-bottom: 1px solid #ddd; text-align: center; }
+  tr:nth-child(even) td { background: #f0f7ff; }
+  code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 700px) { .three-col { grid-template-columns: 1fr !important; } }
+
+  /* ---- controls ---- */
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .settings { background: #fbfcfe; border: 1px solid #ddd; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+  .settings-title { font-size: 14px; font-weight: bold; color: #555; margin-bottom: 8px; }
+  .settings-row { display: flex; gap: 8px 22px; flex-wrap: wrap; align-items: center; font-size: 15px; }
+  .settings input[type="number"] { width: 64px; font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; text-align: center; }
+  .cond-text { font-size: 14px; color: #666; margin: 0 0 12px; }
+
+  /* ---- table ---- */
+  .tbl-wrap { overflow-x: auto; margin-bottom: 14px; }
+  .unk { color: #bbb; }
+  tr.just td { background: #fff3c4 !important; }
+  td.num-given { color: #2c3e9e; font-weight: bold; }
+
+  /* ---- log ---- */
+  .log-area { background: #fbfcfe; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; max-height: 280px; overflow-y: auto; margin-bottom: 14px; font-size: 14px; line-height: 1.7; }
+  .log-area .placeholder { color: #999; }
+  .entry { padding: 6px 0 8px; border-bottom: 1px dashed #ddd; }
+  .entry:last-child { border-bottom: none; }
+  .entry-title { font-weight: bold; color: #2c3e9e; }
+  .entry div.line { padding-left: 12px; }
+  .entry .hl { color: #c0392b; font-weight: bold; }
+
+  /* ---- chart ---- */
+  .chart-scroll { overflow-x: auto; border: 1px solid #ddd; border-radius: 8px; background: #fbfcfe; margin-bottom: 8px; }
+  .chart-scroll svg { display: block; width: 100%; min-width: 640px; }
+  .legend { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13.5px; color: #555; margin-bottom: 14px; }
+  .legend .sw { display: inline-block; width: 18px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ---- results ---- */
+  #results { display: none; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+  .res-card { flex: 1 1 260px; border-radius: 10px; padding: 14px 16px; border-left: 5px solid; }
+  .res-card h3 { margin: 0 0 6px; font-size: 15px; }
+  .res-card .big { font-size: 28px; font-weight: bold; margin: 2px 0 6px; }
+  .res-card .sub { font-size: 13.5px; color: #555; line-height: 1.6; }
+  .res-1 { background: #f0f7ff; border-color: #4a90e2; } .res-1 h3, .res-1 .big { color: #2c3e9e; }
+  .res-2 { background: #e8f5e9; border-color: #27ae60; } .res-2 h3, .res-2 .big { color: #1a5c2a; }
+  .res-3 { background: #fff3e0; border-color: #e67e22; } .res-3 h3, .res-3 .big { color: #7f3300; }
+
+  .h-sub { margin: 18px 0 8px; font-weight: bold; color: #555; }
+  details.compact-box { border: 1px solid #ddd; border-radius: 8px; background: #fbfcfe; padding: 10px 14px; }
+  details.compact-box > summary { cursor: pointer; font-weight: bold; color: #444; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>待ち行列シミュレーター（基礎編）</h1>
+
+  <!-- 学習の目的 -->
+  <div class="panel" style="background:#fffde7; border-left:6px solid #f9a825;">
+    <h2 style="color:#f57f17; margin-top:0;">🎯 このコンテンツで学ぶこと</h2>
+    <p style="margin:0 0 10px;">スーパーのレジのような「並ぶ場所」を、シミュレーションしてみましょう。</p>
+    <ul style="margin:0; padding-left:20px;">
+      <li>待ち時間が、どのように決まるかを知る</li>
+      <li>表と図から、待ち人数や待ち時間を読み取る</li>
+    </ul>
+  </div>
+
+  <!-- ① 基本 -->
+  <div class="panel">
+    <h2>① 待ち行列のモデル</h2>
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div style="background:#f0f7ff; border-left:4px solid #4a90e2; padding:16px; border-radius:8px;">
+        <h3 style="margin:0 0 8px; color:#2c3e9e;">🛒 条件</h3>
+        <ul style="margin:0; padding-left:20px; font-size:15px; color:#555;">
+          <li>レジは1台</li>
+          <li>客は2〜5分おきに到着する（乱数で決める）</li>
+          <li>1人のサービス時間は3〜9分（乱数で決める）</li>
+        </ul>
+      </div>
+      <div style="background:#e8f5e9; border-left:4px solid #27ae60; padding:16px; border-radius:8px;">
+        <h3 style="margin:0 0 8px; color:#1a5c2a;">🧮 表の計算ルール</h3>
+        <table style="width:100%;">
+          <tbody>
+            <tr><td style="font-weight:bold; width:130px;">到着時刻</td><td style="text-align:left;">前の客の到着時刻 ＋ 到着間隔</td></tr>
+            <tr><td style="font-weight:bold;">開始時刻</td><td style="text-align:left;">到着時刻 と 前の客の終了時刻 の、大きい方</td></tr>
+            <tr><td style="font-weight:bold;">終了時刻</td><td style="text-align:left;">開始時刻 ＋ サービス時間</td></tr>
+            <tr><td style="font-weight:bold;">待ち時間</td><td style="text-align:left;">開始時刻 － 到着時刻</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#fff3e0; border-left:4px solid #e67e22; padding:16px; border-radius:8px;">
+        <h3 style="margin:0 0 8px; color:#7f3300;">📊 図の見方</h3>
+        <ul style="margin:0; padding-left:20px; font-size:15px; color:#555;">
+          <li><strong>青</strong>：待っている時間</li>
+          <li><strong>オレンジ</strong>：サービスを受けている時間</li>
+          <li>「待ち人数」：そのとき待っている客の数</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 体験 -->
+  <div class="panel">
+    <h2>② シミュレーションしてみよう</h2>
+
+    <div class="task-box">
+      <h3>📋 課題：表の空欄を、自分で計算して埋めよう</h3>
+      <ul style="margin:0; padding-left:20px;">
+        <li>「次の客を計算する」を押す前に、自分の答えを書こう</li>
+        <li>押して答え合わせをしよう（客1は例として計算済み）</li>
+      </ul>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnSample" class="io">📄 ワークシートと同じ数字</button>
+      <button id="btnRandom" class="warn">🎲 乱数で新しい数字を作る</button>
+    </div>
+
+    <details class="compact-box" style="margin:0 0 14px;">
+      <summary>⚙️ 乱数の条件を変える</summary>
+    <div class="settings" style="margin:10px 0 0;">
+      <div class="settings-row">
+        <label>客の人数 <input type="number" id="inpN" value="6" min="2" max="20"> 人</label>
+        <label>到着間隔 <input type="number" id="inpIntMin" value="2" min="1" max="60">〜<input type="number" id="inpIntMax" value="5" min="1" max="60"> 分</label>
+        <label>サービス時間 <input type="number" id="inpSvcMin" value="3" min="1" max="60">〜<input type="number" id="inpSvcMax" value="9" min="1" max="60"> 分</label>
+      </div>
+    </div>
+    </details>
+
+    <p class="cond-text" id="condText"></p>
+
+    <div class="tbl-wrap">
+      <table id="qTable">
+        <thead>
+          <tr><th>客</th><th>到着間隔</th><th>到着時刻</th><th>開始時刻</th><th>サービス時間</th><th>終了時刻</th><th>待ち時間</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnStep">▶ 次の客を計算する</button>
+      <button id="btnAll" class="ghost">⏭ 最後まで計算する</button>
+      <button id="btnReset" class="ghost">↺ 計算をやり直す</button>
+    </div>
+
+    <p class="h-sub">📝 計算の過程</p>
+    <div class="log-area" id="logArea"></div>
+
+    <p class="h-sub">📊 図（1マス = 1分）</p>
+    <div class="chart-scroll" id="chartScroll"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:#bbdefb; border:1px solid #4a90e2;"></span>待っている時間</span>
+      <span><span class="sw" style="background:#e67e22;"></span>サービスを受けている時間</span>
+    </div>
+
+    <div id="results">
+      <div class="res-card res-1"><h3>① 最も多い待ち人数</h3><div class="big" id="res1Big"></div><div class="sub" id="res1Sub"></div></div>
+      <div class="res-card res-2"><h3>② 最も長い待ち時間</h3><div class="big" id="res2Big"></div><div class="sub" id="res2Sub"></div></div>
+      <div class="res-card res-3"><h3>③ 待ち時間の平均</h3><div class="big" id="res3Big"></div><div class="sub" id="res3Sub"></div></div>
+    </div>
+
+    <div class="try-box">
+      <strong>試してみよう！</strong>
+      <ul style="margin:6px 0 0; padding-left:20px;">
+        <li>「乱数で新しい数字を作る」を何回か押して、結果がどう変わるか見てみよう</li>
+        <li>サービス時間を「3〜5分」に変えると、待ち時間はどうなる？</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const tbody = document.querySelector('#qTable tbody');
+  const logArea = $('logArea');
+  const chartScroll = $('chartScroll');
+  const results = $('results');
+  const btnStep = $('btnStep');
+  const btnAll = $('btnAll');
+  const btnReset = $('btnReset');
+  const condText = $('condText');
+
+  // ---------- model ----------
+  const SAMPLE = { intervals: [null, 5, 3, 4, 3, 4], services: [9, 6, 5, 4, 5, 9] };
+
+  let full = [];      // every customer, fully calculated in advance
+  let computed = 0;   // how many customers have been "revealed" so far
+  let justIndex = -1; // row revealed by the latest click (highlighted)
+
+  function simulate(data){
+    const rows = [];
+    for(let i = 0; i < data.services.length; i++){
+      const arrival = i === 0 ? 0 : rows[i - 1].arrival + data.intervals[i];
+      const start = i === 0 ? arrival : Math.max(arrival, rows[i - 1].end);
+      const end = start + data.services[i];
+      rows.push({ no: i + 1, interval: data.intervals[i], arrival, start, service: data.services[i], end, wait: start - arrival });
+    }
+    return rows;
+  }
+
+  // customers waiting at time t (not counting the one being served): arrival <= t < start
+  function queueCounts(rows, T){
+    const counts = [];
+    for(let t = 0; t < T; t++) counts.push(rows.filter(r => r.arrival <= t && t < r.start).length);
+    return counts;
+  }
+  // customers in the shop at time t (including the one being served): arrival <= t < end
+  function randInt(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  function readSettings(){
+    function clampInt(el, lo, hi, def){
+      let v = parseInt(el.value, 10);
+      if(isNaN(v)) v = def;
+      v = Math.min(hi, Math.max(lo, v));
+      el.value = v;
+      return v;
+    }
+    const n = clampInt($('inpN'), 2, 20, 6);
+    let iMin = clampInt($('inpIntMin'), 1, 60, 2), iMax = clampInt($('inpIntMax'), 1, 60, 5);
+    let sMin = clampInt($('inpSvcMin'), 1, 60, 3), sMax = clampInt($('inpSvcMax'), 1, 60, 9);
+    if(iMin > iMax){ [iMin, iMax] = [iMax, iMin]; $('inpIntMin').value = iMin; $('inpIntMax').value = iMax; }
+    if(sMin > sMax){ [sMin, sMax] = [sMax, sMin]; $('inpSvcMin').value = sMin; $('inpSvcMax').value = sMax; }
+    return { n, iMin, iMax, sMin, sMax };
+  }
+
+  // ---------- log ----------
+  function addLine(parent, html, cls){
+    const d = document.createElement('div');
+    d.className = 'line' + (cls ? ' ' + cls : '');
+    d.innerHTML = html;
+    parent.appendChild(d);
+  }
+  function appendLog(i){
+    if(logArea.querySelector('.placeholder')) logArea.innerHTML = '';
+    const r = full[i];
+    const e = document.createElement('div');
+    e.className = 'entry';
+    const t = document.createElement('div');
+    t.className = 'entry-title';
+    t.textContent = `客${r.no}`;
+    e.appendChild(t);
+
+    if(i === 0){
+      addLine(e, `最初の客なので、<b>到着時刻 ${r.arrival}分</b>、待たずにすぐサービスを開始 → <b>開始時刻 ${r.start}分</b>`);
+      addLine(e, `終了時刻 ＝ ${r.start} ＋ ${r.service} ＝ <b>${r.end}分</b>`);
+      addLine(e, `待ち時間 ＝ ${r.start} － ${r.arrival} ＝ <b>${r.wait}分</b>`);
+    } else {
+      const prev = full[i - 1];
+      addLine(e, `到着時刻 ＝ ${prev.arrival} ＋ ${r.interval} ＝ <b>${r.arrival}分</b>`);
+      let why;
+      if(r.arrival < prev.end) why = `前の客の終了時刻は${prev.end}分。まだサービス中なので、${prev.end}分まで待つ`;
+      else if(r.arrival === prev.end) why = `前の客の終了時刻は${prev.end}分。ちょうどレジが空いたので、すぐ開始`;
+      else why = `前の客の終了時刻は${prev.end}分。すでにレジが空いているので、到着してすぐ開始`;
+      addLine(e, `開始時刻：${why} → <b>${r.start}分</b>`);
+      addLine(e, `終了時刻 ＝ ${r.start} ＋ ${r.service} ＝ <b>${r.end}分</b>`);
+      addLine(e, `待ち時間 ＝ ${r.start} － ${r.arrival} ＝ <b>${r.wait}分</b>` + (r.wait > 0 ? ' （待った）' : ' （待たなかった）'));
+    }
+    logArea.appendChild(e);
+    logArea.scrollTop = logArea.scrollHeight;
+  }
+
+  // ---------- table ----------
+  function renderTable(){
+    tbody.innerHTML = '';
+    full.forEach((r, i) => {
+      const done = i < computed;
+      const tr = document.createElement('tr');
+      if(i === justIndex) tr.className = 'just';
+      const cells = [
+        [r.no, ''],
+        [i === 0 ? '－' : r.interval, 'num-given'],
+        [done ? r.arrival : '？', done ? '' : 'unk'],
+        [done ? r.start : '？', done ? '' : 'unk'],
+        [r.service, 'num-given'],
+        [done ? r.end : '？', done ? '' : 'unk'],
+        [done ? r.wait : '？', done ? '' : 'unk']
+      ];
+      cells.forEach(([v, cls]) => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        if(cls) td.className = cls;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- chart (SVG) ----------
+  function renderChart(){
+    const n = full.length;
+    const T = full[n - 1].end;                       // axis length (minutes)
+    const complete = computed === n;
+    const cell = T <= 40 ? 24 : Math.max(8, Math.floor(960 / T));
+    const labelW = 64, rowH = 30, top = 6, pad = 44;
+    const W = labelW + T * cell + pad;
+    const gridH = n * rowH;
+    const axisY = top + gridH + 16;
+    const stripY = top + gridH + 26;
+    const H = stripY + 34;
+    const x = t => labelW + t * cell;
+
+    let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:'Yu Gothic',sans-serif;">`;
+
+    // highlight the row revealed latest
+    if(justIndex >= 0) s += `<rect x="0" y="${top + justIndex * rowH}" width="${W}" height="${rowH}" fill="#fffde7"/>`;
+
+    // grid
+    for(let t = 0; t <= T; t++){
+      const strong = t % 5 === 0;
+      s += `<line x1="${x(t)}" y1="${top}" x2="${x(t)}" y2="${top + gridH}" stroke="${strong ? '#b8c4d4' : '#e3e8ee'}" stroke-width="1"/>`;
+    }
+    for(let i = 0; i <= n; i++){
+      s += `<line x1="${labelW}" y1="${top + i * rowH}" x2="${x(T)}" y2="${top + i * rowH}" stroke="#b8c4d4" stroke-width="1"/>`;
+    }
+
+    // row labels + bars
+    full.forEach((r, i) => {
+      const y = top + i * rowH;
+      s += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" font-size="13" text-anchor="end" fill="#555">${r.no}人目</text>`;
+      if(i < computed){
+        if(r.wait > 0){
+          s += `<rect x="${x(r.arrival)}" y="${y + 5}" width="${r.wait * cell}" height="${rowH - 10}" fill="#bbdefb" stroke="#4a90e2" stroke-width="1"/>`;
+        }
+        s += `<rect x="${x(r.start)}" y="${y + 5}" width="${r.service * cell}" height="${rowH - 10}" fill="#e67e22"/>`;
+        if(r.service * cell >= 30){
+          s += `<text x="${x(r.start) + r.service * cell / 2}" y="${y + rowH / 2 + 4}" font-size="12" text-anchor="middle" fill="#fff">${r.service}分</text>`;
+        }
+      }
+    });
+
+    // axis labels
+    let step = 1;
+    while(step * cell < 26) step = step < 2 ? 2 : (step < 5 ? 5 : step * 2);
+    for(let t = 0; t <= T; t += step){
+      s += `<text x="${x(t)}" y="${axisY}" font-size="11" text-anchor="middle" fill="#666">${t}</text>`;
+    }
+    s += `<text x="${x(T) + 16}" y="${axisY}" font-size="11" text-anchor="start" fill="#666">(分)</text>`;
+
+    // queue-length strip (only when the whole table has been calculated)
+    s += `<text x="${labelW - 8}" y="${stripY + 22}" font-size="13" text-anchor="end" fill="#555">待ち人数</text>`;
+    if(complete){
+      const counts = queueCounts(full, T);
+      const maxQ = Math.max(...counts);
+      counts.forEach((c, t) => {
+        const hot = maxQ > 0 && c === maxQ;
+        s += `<rect x="${x(t)}" y="${stripY}" width="${cell}" height="30" fill="${hot ? '#ffcdd2' : (c > 0 ? '#e3f2fd' : '#fafafa')}" stroke="#e3e8ee"/>`;
+        if(cell >= 12){
+          s += `<text x="${x(t) + cell / 2}" y="${stripY + 20}" font-size="${Math.min(13, cell - 3)}" text-anchor="middle" fill="${hot ? '#c0392b' : '#777'}" ${hot ? 'font-weight="bold"' : ''}>${c}</text>`;
+        }
+      });
+    } else {
+      s += `<rect x="${labelW}" y="${stripY}" width="${T * cell}" height="30" fill="#fafafa" stroke="#e3e8ee"/>`;
+      s += `<text x="${labelW + 10}" y="${stripY + 20}" font-size="12" fill="#aaa">最後の客まで計算すると表示されます</text>`;
+    }
+
+    s += `</svg>`;
+    chartScroll.innerHTML = s;
+  }
+
+  // ---------- results ----------
+  function renderResults(){
+    const n = full.length;
+    if(computed < n){ results.style.display = 'none'; return; }
+    results.style.display = 'flex';
+
+    const T = full[n - 1].end;
+    const counts = queueCounts(full, T);
+    const maxQ = Math.max(...counts);
+
+    // ① max number of waiting customers
+    $('res1Big').textContent = `${maxQ}人`;
+    if(maxQ === 0){
+      $('res1Sub').textContent = '待っている客はいませんでした。';
+    } else {
+      const runs = []; let a = -1;
+      for(let t = 0; t <= counts.length; t++){
+        const hit = t < counts.length && counts[t] === maxQ;
+        if(hit && a < 0) a = t;
+        if(!hit && a >= 0){ runs.push(`${a}分〜${t}分`); a = -1; }
+      }
+      $('res1Sub').textContent = `${runs.join('、')}のあいだ`;
+    }
+
+    // ② longest wait
+    const maxWait = Math.max(...full.map(r => r.wait));
+    $('res2Big').textContent = `${maxWait}分`;
+    $('res2Sub').textContent = maxWait === 0
+      ? '全員、待たずにサービスを受けられました。'
+      : full.filter(r => r.wait === maxWait).map(r => `客${r.no}`).join('、') + ' の待ち時間';
+
+    // ③ average wait
+    const sum = full.reduce((a, r) => a + r.wait, 0);
+    const avg = sum / n;
+    const rounded = Math.round(avg * 100) / 100;
+    $('res3Big').textContent = (Math.abs(avg - rounded) < 1e-9 ? '' : '約') + rounded.toFixed(2).replace(/\.?0+$/, '') + '分';
+    $('res3Sub').textContent = `合計 ${sum}分 ÷ ${n}人`;
+  }
+
+  // ---------- render ----------
+  function render(){
+    renderTable();
+    renderChart();
+    renderResults();
+    const done = computed >= full.length;
+    btnStep.disabled = done;
+    btnAll.disabled = done;
+  }
+
+  function loadData(data, label){
+    full = simulate(data);
+    computed = 1;
+    justIndex = -1;
+    logArea.innerHTML = '';
+    appendLog(0);
+    condText.textContent = label;
+    render();
+  }
+
+  // ---------- events ----------
+  $('btnSample').addEventListener('click', () => {
+    loadData(SAMPLE, 'ワークシートの例：客の到着間隔 2分〜5分／サービス時間 3分〜9分（客6人）');
+  });
+
+  $('btnRandom').addEventListener('click', () => {
+    const c = readSettings();
+    const intervals = [null], services = [];
+    for(let i = 0; i < c.n; i++){
+      if(i > 0) intervals.push(randInt(c.iMin, c.iMax));
+      services.push(randInt(c.sMin, c.sMax));
+    }
+    loadData({ intervals, services }, `乱数で作成：客の到着間隔 ${c.iMin}分〜${c.iMax}分／サービス時間 ${c.sMin}分〜${c.sMax}分（客${c.n}人）`);
+  });
+
+  btnStep.addEventListener('click', () => {
+    if(computed >= full.length) return;
+    appendLog(computed);
+    justIndex = computed;
+    computed++;
+    render();
+  });
+
+  btnAll.addEventListener('click', () => {
+    if(computed >= full.length) return;
+    while(computed < full.length){ appendLog(computed); justIndex = computed; computed++; }
+    render();
+  });
+
+  btnReset.addEventListener('click', () => {
+    if(full.length === 0) return;
+    computed = 1;
+    justIndex = -1;
+    logArea.innerHTML = '';
+    appendLog(0);
+    render();
+  });
+
+  // initial state: the worksheet's example
+  loadData(SAMPLE, 'ワークシートの例：客の到着間隔 2分〜5分／サービス時間 3分〜9分（客6人）');
+})();
+</script>
+</body>
+</html>
