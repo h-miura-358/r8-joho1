@@ -411,8 +411,8 @@
       }
       const regColor = REG_COLORS[(r.register - 1) % REG_COLORS.length];
       s += `<rect x="${x(r.regStart)}" y="${y + 5}" width="${r.regDur * cell}" height="${rowH - 10}" fill="${regColor}"/>`;
-      if(r.regDur * cell >= 28){
-        const txt = r.hasKioskStep ? `レ${r.regDur}` : `${r.regDur}分`;
+      if(r.regDur * cell >= 36){
+        const txt = `レ${r.register}(${r.regDur})`;
         s += `<text x="${x(r.regStart) + r.regDur * cell / 2}" y="${y + rowH / 2 + 4}" font-size="11" text-anchor="middle" fill="${textOn(regColor)}">${txt}</text>`;
       }
 
@@ -422,7 +422,7 @@
         }
         const kioskColor = KIOSK_COLORS[(r.kioskNo - 1) % KIOSK_COLORS.length];
         s += `<rect x="${x(r.kioskStart)}" y="${y + 5}" width="${r.kioskDur * cell}" height="${rowH - 10}" fill="${kioskColor}"/>`;
-        if(r.kioskDur * cell >= 26){
+        if(r.kioskDur * cell >= 36){
           s += `<text x="${x(r.kioskStart) + r.kioskDur * cell / 2}" y="${y + rowH / 2 + 4}" font-size="11" text-anchor="middle" fill="${textOn(kioskColor)}">精${r.kioskNo}(${r.kioskDur})</text>`;
         }
       }
@@ -527,9 +527,10 @@
       legendHtml += `<span><span class="sw" style="background:#e3f2fd; border:1px dashed #1e88e5;"></span>精算機を待っている時間</span>`;
       for(let k = 1; k <= kioskCount; k++){
         const kc = KIOSK_COLORS[(k - 1) % KIOSK_COLORS.length];
-        legendHtml += `<span><span class="sw" style="background:${kc};"></span>精${k}：精算機${k}で支払い（${KIOSK_FIXED_TIME}分）</span>`;
+        legendHtml += `<span><span class="sw" style="background:${kc};"></span>精${k}：精算機${k}で支払い</span>`;
       }
     }
+    legendHtml += `<span>（　）の中の数字：かかった時間（分）</span>`;
     $('impLegend').innerHTML = legendHtml;
 
     renderCost(numReg, kioskCount);
