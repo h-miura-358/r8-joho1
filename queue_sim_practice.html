@@ -90,7 +90,7 @@
     <h2>① レジの混雑を解決しよう</h2>
     <div class="task-box">
       <h3>📝 問題</h3>
-      <div>あるスーパーのレジが、お昼どきになると混んで困っています。今のレジは<strong>1台</strong>で、客は<span id="probInt">2〜5</span>分おきに到着し、会計に<span id="probSvc">3〜9</span>分かかります。このままだと、客の待ち時間は平均で約11分、長い人は20分以上になります。<br>
+      <div>あるスーパーのレジが、お昼どきになると混んで困っています。今のレジは<strong>1台</strong>で、客は<span id="probInt">2〜5</span>分おきに到着し、会計に<span id="probSvc">3〜9</span>分かかります。この条件で客<span id="probN">10</span>人が来店すると、客の待ち時間は平均で約11分、長い人は20分以上になります。<br>
       <strong>「待ち時間の平均を5分以下」</strong>にするためにはどうすればよいか、考えましょう。</div>
     </div>
 
@@ -110,9 +110,9 @@
     <div class="settings" style="margin:0 0 14px;">
       <div class="settings-title">⚙️ 客の条件（お店は自由に決められない）</div>
       <div class="settings-row">
-        <label>客の人数 <input type="number" id="impN" value="10" min="2" max="50"> 人</label>
-        <label>到着間隔 <input type="number" id="impIntMin" value="2" min="1" max="60">〜<input type="number" id="impIntMax" value="5" min="1" max="60"> 分</label>
-        <label>サービス時間 <input type="number" id="impSvcMin" value="3" min="1" max="60">〜<input type="number" id="impSvcMax" value="9" min="1" max="60"> 分</label>
+        <label>客の人数 <input type="number" id="impN" value="25" min="2" max="50"> 人</label>
+        <label>到着間隔 <input type="number" id="impIntMin" value="2" min="1" max="60">〜<input type="number" id="impIntMax" value="3" min="1" max="60"> 分</label>
+        <label>サービス時間 <input type="number" id="impSvcMin" value="2" min="1" max="60">〜<input type="number" id="impSvcMax" value="5" min="1" max="60"> 分</label>
       </div>
     </div>
 
@@ -359,9 +359,9 @@
       el.value = v;
       return v;
     }
-    const n = clampInt($('impN'), 2, 50, 10);
-    let iMin = clampInt($('impIntMin'), 1, 60, 2), iMax = clampInt($('impIntMax'), 1, 60, 5);
-    let sMin = clampInt($('impSvcMin'), 1, 60, 3), sMax = clampInt($('impSvcMax'), 1, 60, 9);
+    const n = clampInt($('impN'), 2, 50, 25);
+    let iMin = clampInt($('impIntMin'), 1, 60, 2), iMax = clampInt($('impIntMax'), 1, 60, 3);
+    let sMin = clampInt($('impSvcMin'), 1, 60, 2), sMax = clampInt($('impSvcMax'), 1, 60, 5);
     if(iMin > iMax){ [iMin, iMax] = [iMax, iMin]; $('impIntMin').value = iMin; $('impIntMax').value = iMax; }
     if(sMin > sMax){ [sMin, sMax] = [sMax, sMin]; $('impSvcMin').value = sMin; $('impSvcMax').value = sMax; }
     return { n, iMin, iMax, sMin, sMax };
@@ -377,6 +377,7 @@
     impData = { intervals, services };
     $('probInt').textContent = `${c.iMin}〜${c.iMax}`;
     $('probSvc').textContent = `${c.sMin}〜${c.sMax}`;
+    $('probN').textContent = `${c.n}`;
     impDataLabel = `客データ：到着間隔 ${c.iMin}〜${c.iMax}分／サービス時間 ${c.sMin}〜${c.sMax}分（客${c.n}人）`;
   }
 
