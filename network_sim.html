@@ -1,0 +1,3010 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ネットワーク通信シミュレーター</title>
+<style>
+
+  :root{
+    --pc:#4a90e2; --server:#7c3aed; --switch:#27ae60; --router:#e67e22;
+    --onu:#0891b2; --ap:#db2777;
+  }
+  *{box-sizing:border-box;}
+  body { font-family: "Yu Gothic", sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+  #app{max-width:1100px;margin:auto;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .toolbar-break{flex-basis:100%;height:0;}
+  button { padding: 10px 20px; font-size: 15px; border: none; border-radius: 8px; cursor: pointer; background: #4a90e2; color: white; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button:disabled { background:#ccc; cursor:not-allowed; }
+  #cableModeBtn, #selectModeBtn, #deleteModeBtn{background:#ccc;color:#333;}
+  #cableModeBtn:hover, #selectModeBtn:hover, #deleteModeBtn:hover{opacity:.85;}
+  button.active{background:#4a90e2;color:#fff;}
+  #cableModeBtn.active{background:#2d7dd2;color:#fff;}
+  #selectModeBtn.active{background:#27ae60;color:#fff;}
+  #deleteModeBtn.active{background:#e74c3c;color:#fff;}
+  button.primary{font-weight:bold;}
+  .sep{width:1px;align-self:stretch;background:#ddd;margin:0 4px;}
+  .mode-indicator{display:inline-flex;align-items:center;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;background:#eef1f5;color:#555;white-space:nowrap;}
+  .mode-indicator.mode-cable{background:#eaf3fd;color:#1b5fa8;}
+  .mode-indicator.mode-select{background:#eafaf0;color:#1e8449;}
+  .mode-indicator.mode-delete{background:#fdecea;color:#c0392b;}
+  #canvasWrap.mode-delete{border-color:#e74c3c;box-shadow:0 0 0 2px rgba(231,76,60,.25);}
+  main{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin-top:16px;}
+  #canvasWrap{position:relative;flex:1 1 560px;min-width:280px;
+    border:1px solid #ddd;border-radius:10px;height:560px;overflow:auto;background:#fbfcfe;}
+  #canvasInner{position:absolute;left:0;top:0;width:900px;height:560px;
+     background:
+     linear-gradient(90deg, rgba(0,0,0,0.035) 1px, transparent 1px) 0 0/24px 24px,
+     linear-gradient(0deg, rgba(0,0,0,0.035) 1px, transparent 1px) 0 0/24px 24px, #fbfcfe;}
+  #canvas{position:absolute;left:0;top:0;width:900px;height:560px;background:transparent;pointer-events:none;}
+  #cableLayer{position:absolute;left:0;top:0;width:900px;height:560px;pointer-events:none;}
+  #cableLayer line{stroke:#c7d3e0;stroke-width:3;pointer-events:stroke;cursor:pointer;}
+  #cableLayer line.deletehint:hover{stroke:#c0392b;}
+  #cableLayer line.hit-area{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer;}
+  #cableLayer line.hit-area:hover + line.deletehint{stroke:#c0392b;}
+  .device{position:absolute;width:100px;text-align:center;user-select:none;touch-action:none;cursor:grab;pointer-events:auto;}
+  .device:active{cursor:grabbing;}
+  .device .icon{width:100px;height:80px;border-radius:14px;position:relative;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);border:2px solid rgba(0,0,0,.08);}
+  .device.pc .icon{background:var(--pc);}
+  .device.server .icon{background:var(--server);}
+  .device.switch .icon{background:var(--switch);}
+  .device.router .icon{background:var(--router);}
+  .device.onu .icon{background:var(--onu);}
+  .device.ap .icon{background:var(--ap);}
+  .device .icon-glyph{font-size:34px;line-height:1;}
+  .device .label-in{position:absolute;top:3px;left:3px;right:3px;font-size:12px;font-weight:700;color:#fff;text-align:center;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.45);}
+  .device .ipline-in{position:absolute;bottom:3px;left:3px;right:3px;font-size:10.5px;color:#fff;text-align:center;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.45);}
+  .device .label{font-size:11px;margin:4px auto 0;font-weight:600;color:#333;background:#fff;border-radius:4px;padding:1px 4px;display:block;width:fit-content;}
+  .device .ipline{font-size:9px;color:#666;background:#fff;border-radius:3px;padding:0 3px;display:block;width:fit-content;margin:1px auto 0;white-space:nowrap;}
+  .device .ipline.gw{color:#9333ea;}
+  .port-dot{position:absolute;width:17px;height:17px;border-radius:50%;background:#fff;border:2px solid #475569;z-index:5;cursor:pointer;}
+  .port-dot.pending{background:#fbbf24;border-color:#b45309;box-shadow:0 0 0 4px rgba(251,191,36,.35);}
+  .port-dot:hover{background:#e2e8f0;}
+  .port-dot .plabel{position:absolute;font-size:9px;color:#475569;white-space:nowrap;top:-15px;left:50%;transform:translateX(-50%);background:#fff;padding:0 2px;border-radius:2px;border:1px solid #cbd5e1;line-height:1.5;}
+  #sidePanel{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;}
+  .subpanel{background:#fbfcfe;border:1px solid #ddd;border-radius:10px;padding:14px 16px;}
+  .subpanel h3{margin:0 0 10px;font-size:15px;color:#2c3e9e;}
+  .hint{color:#666;font-size:12.5px;margin:0;}
+  .field{margin-bottom:10px;}
+  .field label{display:block;font-size:12px;color:#666;margin-bottom:3px;}
+  .field input{width:100%;font-size:14px;padding:8px 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;}
+  .field .roval{font-family:monospace;font-size:13px;background:#eef5ff;border:1px dashed #9fc1ec;border-radius:8px;padding:6px 8px;color:#2c3e9e;}
+  .maskquick{display:flex;gap:4px;margin-top:5px;}
+  .maskquick button{flex:1;font-size:12px;padding:6px 4px;background:#eef5ff;color:#2c3e9e;}
+  .maskquick button:hover{opacity:.85;}
+  #settingsPanel .devtitle{font-weight:700;font-size:14px;margin-bottom:8px;color:#2c3e9e;}
+  #diagnosisPanel label{display:block;font-size:13px;margin-bottom:8px;color:#555;}
+  #diagnosisPanel select{width:100%;margin-top:4px;}
+  #diagBtn{width:100%;margin-top:6px;}
+  #diagResult{margin-top:12px;font-size:13px;}
+  .step{display:flex;gap:6px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #e5e7eb;}
+  .step:last-child{border-bottom:none;}
+  .step .mark{flex-shrink:0;width:16px;text-align:center;}
+  .step.ok .mark{color:#27ae60;}
+  .step.ng .mark{color:#c0392b;}
+  .verdict{margin-top:10px;padding:10px 14px;border-radius:10px;font-weight:bold;font-size:14px;}
+  .verdict.ok{background:#e8f5e9;color:#1a5c2a;}
+  .verdict.ng{background:#fdecea;color:#c0392b;}
+  .missionbox{flex-basis:100%;background:#fff8e1;border-left:5px solid #f9a825;border-radius:10px;padding:14px 18px;font-size:14px;color:#5a4600;margin-bottom:0;}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#555;margin-top:8px;}
+  .legend span{display:inline-flex;align-items:center;gap:4px;}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  small.note{display:block;margin-top:10px;padding:10px 14px;background:#eef5ff;border-radius:8px;font-size:12.5px;color:#555;line-height:1.6;}
+  .device.ng-glow .icon{animation:ngPulse 1s ease-in-out infinite;}
+  @keyframes ngPulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.65);}
+    50%{box-shadow:0 0 0 9px rgba(220,38,38,0);}
+  }
+  #hintPanel button{width:100%;}
+  #hintBox{margin-top:8px;font-size:12.5px;}
+  #hintBox .hintline{background:#eef5ff;border:1px solid #bcd6f5;border-radius:8px;padding:7px 9px;margin-top:6px;color:#2c3e9e;}
+  #hintBox .hintline b{color:#1d4ed8;}
+
+
+  body { font-family: "Yu Gothic", sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+  .container { max-width: 1100px; margin: auto; }
+  h1 { text-align: center; }
+  .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+  .panel h2 { margin-top: 0; }
+  .info-box { background: #eef5ff; padding: 14px 18px; border-radius: 10px; margin-top: 12px; }
+  .try-box { background: #e8f5e9; padding: 14px 18px; border-radius: 10px; margin-top: 10px; }
+  .task-box { background: #fff8e1; border-left: 5px solid #f9a825; padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; }
+  .task-box h3 { margin: 0 0 8px; color: #f57f17; }
+  button { padding: 10px 20px; font-size: 15px; border: none; border-radius: 8px; cursor: pointer; background: #4a90e2; color: white; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button:disabled { background:#ccc; cursor:not-allowed; }
+  button.ghost { background: #ccc; color: #333; }
+  button.ghost:hover { opacity: 0.85; }
+  input[type="text"] { font-size:15px; padding:10px 12px; border:1px solid #ccc; border-radius:8px; width:100%; box-sizing:border-box; }
+  select { font-size:15px; padding:8px 10px; border:1px solid #ccc; border-radius:8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { background: #4a90e2; color: white; padding: 10px 14px; text-align: center; }
+  td { padding: 10px 14px; border-bottom: 1px solid #ddd; text-align: center; }
+  tr:nth-child(even) td { background: #f0f7ff; }
+  tr.active-layer td { background:#fff3cd !important; font-weight:bold; }
+  @media (max-width: 700px) { .three-col { grid-template-columns: 1fr !important; } }
+
+  /* ---- shared diagram (routing block) ---- */
+  .diagram-frame { position:relative; overflow:hidden; border:1px solid #ddd; border-radius:10px; background:#fbfcfe; margin-bottom:14px; }
+  .scale-diagram { position:absolute; top:0; transform-origin:0 0; }
+  svg.link-layer { position:absolute; inset:0; width:100%; height:100%; }
+  .link-line { stroke:#c7d3e0; stroke-width:4; }
+  .link-line.active { stroke:#27ae60; stroke-width:5; }
+  .link-line.blocked { stroke:#f3c1bb; stroke-width:4; stroke-dasharray:6 5; }
+
+  .node {
+    position:absolute; width:74px; height:74px; margin:-37px 0 0 -37px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    font-size:12px; font-weight:bold; text-align:center; box-shadow:0 2px 5px rgba(0,0,0,.15);
+    background:white; border:3px solid #4a90e2; color:#2c3e9e; z-index:2;
+  }
+  .node.endpoint { border-color:#27ae60; color:#1a5c2a; cursor:default; }
+  .node.router { cursor:pointer; }
+  .node.router:hover { filter:brightness(0.97); }
+  .node.down { border-color:#e74c3c; color:#c0392b; background:#fff5f4; }
+  .node .n-icon { font-size:20px; line-height:1; }
+  .node .n-sub { font-size:9.5px; font-weight:normal; color:#999; }
+  .node.down .n-sub { color:#e74c3c; font-weight:bold; }
+
+  .packet-dot {
+    position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+    background:#e67e22; border:2px solid white; box-shadow:0 2px 5px rgba(0,0,0,.3); z-index:3;
+    display:flex; align-items:center; justify-content:center; font-size:13px; color:white;
+  }
+
+  .log-area {
+    font-family:monospace; font-size:13px; background:#fbfcfe; border:1px solid #ddd; border-radius:8px;
+    padding:10px 14px; max-height:150px; overflow-y:auto; margin-bottom:14px; color:#555;
+  }
+  .log-area div { padding:1px 0; }
+
+  .rt-down { color:#e74c3c; font-weight:bold; }
+  .rt-unreachable { color:#999; }
+
+  .link-weight { font-family:monospace; font-size:13px; font-weight:bold; fill:#7f3300; }
+  .link-weight-bg { fill:#fff3e0; opacity:0.9; }
+
+  /* ---- packet block ---- */
+  .controls { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; margin-bottom:16px; }
+  .control-group { display:flex; flex-direction:column; gap:6px; }
+  .control-group label { font-size:14px; font-weight:bold; color:#555; }
+  .msg-field { flex:1 1 260px; min-width:220px; }
+  .check-field { display:flex; align-items:center; gap:8px; font-size:14px; color:#555; padding-bottom:10px; }
+  .check-field input { width:18px; height:18px; }
+
+  .network-area {
+    display:flex; align-items:stretch; gap:0; background:#fbfcfe;
+    border:1px solid #ddd; border-radius:10px; overflow:hidden; margin-bottom:14px;
+  }
+  .node-box {
+    flex:0 0 140px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:#eef5ff; font-size:14px; font-weight:bold; color:#2c3e9e; text-align:center; padding:10px; gap:4px;
+  }
+  .node-box .icon { font-size:28px; }
+  .track {
+    flex:1; position:relative; min-height:230px;
+    background:
+      repeating-linear-gradient(90deg, transparent, transparent 34px, #dbe6f3 34px, #dbe6f3 38px);
+  }
+  .packet {
+    position:absolute; left:0; top:0; width:78px; padding:6px 4px; box-sizing:border-box;
+    background:#4a90e2; color:white; border-radius:8px; font-family:monospace; font-size:11px;
+    text-align:center; line-height:1.4; box-shadow:0 2px 4px rgba(0,0,0,.2); z-index:2;
+  }
+  .packet.retrans { background:#e67e22; }
+  .packet.lost { background:#e74c3c; opacity:0; }
+
+  .tray-area { display:flex; gap:10px; flex-wrap:wrap; min-height:54px; align-items:center;
+    background:#fbfcfe; border:1px dashed #cfd8e3; border-radius:8px; padding:10px; margin-bottom:10px; }
+  .tray-chip {
+    font-family:monospace; font-size:13px; background:#e8f5e9; border:1px solid #27ae60; color:#1a5c2a;
+    border-radius:6px; padding:5px 10px;
+  }
+  .tray-chip.sorted { background:#eef5ff; border-color:#4a90e2; color:#2c3e9e; }
+
+  .packets-area { display:flex; gap:12px; flex-wrap:wrap; min-height:40px; margin-bottom:16px; }
+  .packet-card {
+    width:150px; background:white; border:2px solid #4a90e2; border-radius:10px; overflow:hidden;
+    font-size:12.5px; box-shadow:0 2px 5px rgba(0,0,0,.08);
+  }
+  .packet-card .pc-head {
+    background:#4a90e2; color:white; text-align:center; font-weight:bold; padding:5px 4px; font-family:monospace;
+  }
+  .packet-card table { font-size:12px; }
+  .packet-card td { padding:4px 6px; border-bottom:1px solid #eee; text-align:left; }
+  .packet-card td.pc-label { color:#888; width:52%; }
+  .packet-card td.pc-data { font-family:monospace; font-weight:bold; color:#2c3e9e; }
+
+  .result-box {
+    background:#e8f5e9; border:2px solid #27ae60; border-radius:10px; padding:14px 18px; font-size:18px;
+    font-weight:bold; color:#1a5c2a; margin-top:10px; display:none;
+  }
+
+  /* ---- encapsulation block ---- */
+  .enc-stage-area { background:#fbfcfe; border:1px solid #ddd; border-radius:10px; padding:28px 16px 16px; margin-bottom:0; }
+  .enc-packet-row { display:flex; align-items:center; justify-content:center; min-height:60px; margin-bottom:18px; }
+  .enc-packet { display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .enc-chip { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    padding:8px 5px; color:white; width:134px; flex:0 0 134px; box-sizing:border-box; text-align:center; }
+  .enc-chip-main { font-size:12px; font-weight:bold; line-height:1.2; white-space:nowrap; }
+  .enc-chip-sub { font-size:10px; font-weight:normal; line-height:1.2; opacity:.92; white-space:nowrap; }
+  .enc-chip.frame { background:#7f8c8d; }
+  .enc-chip.ip { background:#e67e22; }
+  .enc-chip.tcp { background:#4a90e2; }
+  .enc-data { display:flex; align-items:center; justify-content:center; padding:10px 18px; background:white;
+    border:2px dashed #999; font-weight:bold; color:#333; font-size:15px; white-space:nowrap; }
+  .enc-caption { background:#fffde7; border-left:5px solid #f9a825; padding:12px 16px; border-radius:8px; font-size:15px; color:#5a4600; margin-bottom:14px; min-height:24px; }
+  .enc-transit { font-size:22px; text-align:center; padding:10px; color:#4a90e2; }
+  .enc-signal-view { border:1px solid #ddd; border-top:none; border-radius:0 0 10px 10px; background:#fbfcfe; padding:10px 16px 14px; margin-bottom:14px; text-align:center; }
+  .enc-binary-label { font-size:12.5px; color:#667; margin-bottom:4px; }
+  .enc-binary-text { font-family:monospace; font-size:13px; color:#2c3e9e; word-break:break-all; margin-bottom:8px; }
+  .enc-waveform { width:100%; max-width:460px; height:40px; display:block; margin:0 auto; }
+  .enc-layer-split { display:flex; gap:16px; align-items:flex-start; }
+  .enc-mini-table { flex:0 0 310px; width:310px; margin-bottom:0 !important; }
+  .enc-mini-table th, .enc-mini-table td { padding:6px 8px; font-size:13px; white-space:nowrap; }
+  .enc-stage-wrap { flex:0 0 630px; width:630px; }
+  @media (max-width:700px) { .enc-layer-split { flex-direction:column; } .enc-mini-table { width:100%; flex:1 1 auto; } .enc-stage-wrap { width:100%; flex:1 1 auto; } }
+
+
+  :root{
+    --pc:#4a90e2; --server:#7c3aed; --switch:#27ae60; --router:#e67e22;
+    --onu:#0891b2; --ap:#db2777;
+  }
+  *{box-sizing:border-box;}
+  body { font-family: "Yu Gothic", sans-serif; background: #f4f6f8; margin: 0; padding: 20px; color: #333; }
+  #s3_app{max-width:1100px;margin:auto;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .toolbar-break{flex-basis:100%;height:0;}
+  button { padding: 10px 20px; font-size: 15px; border: none; border-radius: 8px; cursor: pointer; background: #4a90e2; color: white; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button:disabled { background:#ccc; cursor:not-allowed; }
+  button.ghost{background:#ccc;color:#333;}
+  button.ghost:hover{opacity:.85;}
+  #s3_cableModeBtn, #s3_selectModeBtn, #s3_deleteModeBtn{background:#ccc;color:#333;}
+  #s3_cableModeBtn:hover, #s3_selectModeBtn:hover, #s3_deleteModeBtn:hover{opacity:.85;}
+  button.active{background:#4a90e2;color:#fff;}
+  #s3_cableModeBtn.active{background:#2d7dd2;color:#fff;}
+  #s3_selectModeBtn.active{background:#27ae60;color:#fff;}
+  #s3_deleteModeBtn.active{background:#e74c3c;color:#fff;}
+  button.primary{font-weight:bold;}
+  .sep{width:1px;align-self:stretch;background:#ddd;margin:0 4px;}
+  .mode-indicator{display:inline-flex;align-items:center;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;background:#eef1f5;color:#555;white-space:nowrap;}
+  .mode-indicator.mode-cable{background:#eaf3fd;color:#1b5fa8;}
+  .mode-indicator.mode-select{background:#eafaf0;color:#1e8449;}
+  .mode-indicator.mode-delete{background:#fdecea;color:#c0392b;}
+  #s3_canvasWrap.mode-delete{border-color:#e74c3c;box-shadow:0 0 0 2px rgba(231,76,60,.25);}
+  main{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin-top:16px;}
+  #s3_canvasWrap{position:relative;flex:1 1 560px;min-width:280px;
+    border:1px solid #ddd;border-radius:10px;height:560px;overflow:auto;background:#fbfcfe;}
+  #s3_canvasInner{position:absolute;left:0;top:0;width:900px;height:560px;
+     background:
+     linear-gradient(90deg, rgba(0,0,0,0.035) 1px, transparent 1px) 0 0/24px 24px,
+     linear-gradient(0deg, rgba(0,0,0,0.035) 1px, transparent 1px) 0 0/24px 24px, #fbfcfe;}
+  #s3_canvas{position:absolute;left:0;top:0;width:900px;height:560px;background:transparent;pointer-events:none;}
+  #s3_cableLayer{position:absolute;left:0;top:0;width:900px;height:560px;pointer-events:none;}
+  #s3_cableLayer line{stroke:#c7d3e0;stroke-width:3;pointer-events:stroke;cursor:pointer;}
+  #s3_cableLayer line.deletehint:hover{stroke:#c0392b;}
+  #s3_cableLayer line.hit-area{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer;}
+  #s3_cableLayer line.hit-area:hover + line.deletehint{stroke:#c0392b;}
+  .device{position:absolute;width:100px;text-align:center;user-select:none;touch-action:none;cursor:grab;pointer-events:auto;}
+  .device:active{cursor:grabbing;}
+  .device .icon{width:100px;height:80px;border-radius:14px;position:relative;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);border:2px solid rgba(0,0,0,.08);}
+  .device.pc .icon{background:var(--pc);}
+  .device.server .icon{background:var(--server);}
+  .device.switch .icon{background:var(--switch);}
+  .device.router .icon{background:var(--router);}
+  .device.onu .icon{background:var(--onu);}
+  .device.ap .icon{background:var(--ap);}
+  .device .icon-glyph{font-size:34px;line-height:1;}
+  .device .label-in{position:absolute;top:3px;left:3px;right:3px;font-size:12px;font-weight:700;color:#fff;text-align:center;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.45);}
+  .device .ipline-in{position:absolute;bottom:3px;left:3px;right:3px;font-size:10.5px;color:#fff;text-align:center;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.45);}
+  .device .label{font-size:11px;margin:4px auto 0;font-weight:600;color:#333;background:#fff;border-radius:4px;padding:1px 4px;display:block;width:fit-content;}
+  .device .ipline{font-size:9px;color:#666;background:#fff;border-radius:3px;padding:0 3px;display:block;width:fit-content;margin:1px auto 0;white-space:nowrap;}
+  .device .ipline.gw{color:#9333ea;}
+  .port-dot{position:absolute;width:17px;height:17px;border-radius:50%;background:#fff;border:2px solid #475569;z-index:5;cursor:pointer;}
+  .port-dot.pending{background:#fbbf24;border-color:#b45309;box-shadow:0 0 0 4px rgba(251,191,36,.35);}
+  .port-dot:hover{background:#e2e8f0;}
+  .port-dot .plabel{position:absolute;font-size:9px;color:#475569;white-space:nowrap;top:-15px;left:50%;transform:translateX(-50%);background:#fff;padding:0 2px;border-radius:2px;border:1px solid #cbd5e1;line-height:1.5;}
+  #s3_sidePanel{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;}
+  .subpanel{background:#fbfcfe;border:1px solid #ddd;border-radius:10px;padding:14px 16px;}
+  .subpanel h3{margin:0 0 10px;font-size:15px;color:#2c3e9e;}
+  .hint{color:#666;font-size:12.5px;margin:0;}
+  .field{margin-bottom:10px;}
+  .field label{display:block;font-size:12px;color:#666;margin-bottom:3px;}
+  .field input{width:100%;font-size:14px;padding:8px 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;}
+  .field select{width:100%;font-size:14px;padding:8px 10px;border:1px solid #ccc;border-radius:8px;background:white;}
+  .maskquick{display:flex;gap:4px;margin-top:5px;}
+  .maskquick button{flex:1;font-size:12px;padding:6px 4px;background:#eef5ff;color:#2c3e9e;}
+  .maskquick button:hover{opacity:.85;}
+  #s3_settingsPanel .devtitle{font-weight:700;font-size:14px;margin-bottom:8px;color:#2c3e9e;}
+  #s3_diagnosisPanel label{display:block;font-size:13px;margin-bottom:8px;color:#555;}
+  #s3_diagnosisPanel select{width:100%;margin-top:4px;}
+  #s3_diagBtn{width:100%;margin-top:6px;}
+  #s3_diagResult{margin-top:12px;font-size:13px;}
+  .step{display:flex;gap:6px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #e5e7eb;}
+  .step:last-child{border-bottom:none;}
+  .step .mark{flex-shrink:0;width:16px;text-align:center;}
+  .step.ok .mark{color:#27ae60;}
+  .step.ng .mark{color:#c0392b;}
+  .verdict{margin-top:10px;padding:10px 14px;border-radius:10px;font-weight:bold;font-size:14px;}
+  .verdict.ok{background:#e8f5e9;color:#1a5c2a;}
+  .verdict.ng{background:#fdecea;color:#c0392b;}
+  .missionbox{flex-basis:100%;background:#fff8e1;border-left:5px solid #f9a825;border-radius:10px;padding:14px 18px;font-size:14px;color:#5a4600;margin-bottom:0;}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#555;margin-top:8px;}
+  .legend span{display:inline-flex;align-items:center;gap:4px;}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  small.note{display:block;margin-top:10px;padding:10px 14px;background:#eef5ff;border-radius:8px;font-size:12.5px;color:#555;line-height:1.6;}
+
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ネットワーク通信シミュレーター</h1>
+
+<div id="app">
+  <div class="panel">
+    <h2>① ネットワークを構成してみよう</h2>
+    <div class="toolbar">
+      <button data-add="pc">＋ PC</button>
+      <button data-add="server">＋ サーバー</button>
+      <button data-add="switch">＋ スイッチ</button>
+      <button data-add="router">＋ ルーター</button>
+      <button data-add="onu">＋ ONU</button>
+      <button data-add="ap">＋ AP</button>
+      <div class="toolbar-break"></div>
+      <button id="cableModeBtn">🔌 ケーブル接続モード</button>
+      <button id="selectModeBtn" class="active">🖱 選択/設定モード</button>
+      <button id="deleteModeBtn">🗑 削除モード</button>
+      <div class="sep"></div>
+      <button id="resetBtn">🧹 まっさらにする</button>
+      <div class="toolbar-break"></div>
+      <span id="modeIndicator" class="mode-indicator mode-select">🖱 現在のモード：選択/設定モード</span>
+    </div>
+    <main>
+      <div id="canvasWrap">
+        <div id="canvasInner"></div>
+        <svg id="cableLayer"></svg>
+        <div id="canvas"></div>
+      </div>
+      <aside id="sidePanel">
+        <div class="subpanel" id="settingsPanelWrap">
+          <h3>⚙️ 機器の設定</h3>
+          <div id="settingsPanel"><p class="hint">機器（またはルーターの各ポート）をクリックすると、ここに設定が表示されます。</p></div>
+        </div>
+        <div class="subpanel" id="diagnosisPanel">
+          <h3>🩺 診断</h3>
+          <div id="commFields">
+            <label>送信元
+              <select id="srcSelect"></select>
+            </label>
+            <label>宛先
+              <select id="dstSelect"></select>
+            </label>
+          </div>
+          <p class="hint" id="buildFieldsNote" style="display:none;">すべての機器を配線でつなぎ、インターネットに接続できるネットワークを組み立てましょう。</p>
+          <button id="diagBtn" class="primary">診断する</button>
+          <div id="diagResult"></div>
+        </div>
+        <div class="subpanel" id="hintPanel">
+          <h3>💡 ヒント</h3>
+          <p class="hint" id="hintEmpty">お題を選ぶと、ヒントが使えるようになります。</p>
+          <button id="hintBtn" style="display:none;">ヒントを見る</button>
+          <div id="hintBox"></div>
+        </div>
+        <div class="subpanel">
+          <div class="legend">
+            <span><i style="background:var(--pc)"></i>PC</span>
+            <span><i style="background:var(--server)"></i>サーバー</span>
+            <span><i style="background:var(--switch)"></i>スイッチ</span>
+            <span><i style="background:var(--router)"></i>ルーター</span>
+            <span><i style="background:var(--onu)"></i>ONU</span>
+            <span><i style="background:var(--ap)"></i>AP</span>
+          </div>
+          <small class="note">このシミュレーターでは、IPアドレスなどの設定はあらかじめ自動で正しく設定されています（機器をクリックすると確認できます）。みなさんが確認・操作するのは「ケーブルのつなぎ方（配線）」だけです。</small>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+  <!-- ① 送信・受信のしくみ -->
+  <!-- ============================================================ -->
+  <div class="panel">
+    <h2>② 送信・受信のしくみ</h2>
+    <p style="margin:0 0 14px; color:#555;">データは、送信するコンピュータの中で、いくつかの「階層」を1つずつ通りながら、宛先や制御のための情報を付け加えられていきます。受信側では、届いたデータから逆の順に、その情報が取り除かれていきます。</p>
+
+    <div class="controls">
+      <div class="control-group msg-field">
+        <label for="encDataInput">送るデータ</label>
+        <input type="text" id="encDataInput" maxlength="20" value="こんにちは">
+      </div>
+    </div>
+    <h3>📤 送信側の操作</h3>
+    <p style="margin:0 0 14px; color:#555;">「次へ」を押すたびに1つずつ階層を進め、宛先や番号などの情報が1つずつ付け加えられていく様子を確認しましょう。</p>
+    <div class="enc-caption" id="encSendCaption"></div>
+    <div class="enc-layer-split">
+      <table id="encLayerTableSend" class="enc-mini-table">
+        <thead><tr><th>層</th><th>名称</th></tr></thead>
+        <tbody>
+          <tr data-layer="4"><td>4</td><td>アプリケーション層</td></tr>
+          <tr data-layer="3"><td>3</td><td>トランスポート層</td></tr>
+          <tr data-layer="2"><td>2</td><td>インターネット層</td></tr>
+          <tr data-layer="1"><td>1</td><td>ネットワークインタフェース層</td></tr>
+        </tbody>
+      </table>
+      <div class="enc-stage-wrap">
+        <div class="enc-stage-area"><div class="enc-packet-row"><div class="enc-packet" id="encSendPacket"></div></div></div>
+        <div class="enc-signal-view">
+          <div class="enc-binary-label" id="encSendBinaryLabel"></div>
+          <div class="enc-binary-text" id="encSendBinaryText"></div>
+          <svg class="enc-waveform" id="encSendWaveform"></svg>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+      <button id="encSendNextBtn">▶ 次へ</button>
+      <button id="encSendResetBtn" class="ghost">🔧 はじめから</button>
+    </div>
+
+    <h3>📥 受信側の操作</h3>
+    <p style="margin:0 0 14px; color:#555;">ネットワークから届いた直後の状態からスタートします。「次へ」を押すたびに、付け加えられていた情報が外側から1つずつ外されていく様子を確認しましょう。</p>
+    <div class="enc-caption" id="encRecvCaption"></div>
+    <div class="enc-layer-split">
+      <table id="encLayerTableRecv" class="enc-mini-table">
+        <thead><tr><th>層</th><th>名称</th></tr></thead>
+        <tbody>
+          <tr data-layer="4"><td>4</td><td>アプリケーション層</td></tr>
+          <tr data-layer="3"><td>3</td><td>トランスポート層</td></tr>
+          <tr data-layer="2"><td>2</td><td>インターネット層</td></tr>
+          <tr data-layer="1"><td>1</td><td>ネットワークインタフェース層</td></tr>
+        </tbody>
+      </table>
+      <div class="enc-stage-wrap">
+        <div class="enc-stage-area"><div class="enc-packet-row"><div class="enc-packet" id="encRecvPacket"></div></div></div>
+        <div class="enc-signal-view">
+          <div class="enc-binary-label" id="encRecvBinaryLabel"></div>
+          <div class="enc-binary-text" id="encRecvBinaryText"></div>
+          <svg class="enc-waveform" id="encRecvWaveform"></svg>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+      <button id="encRecvNextBtn">▶ 次へ</button>
+      <button id="encRecvResetBtn" class="ghost">🔧 はじめから</button>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- ② パケットの分割・並べ替え・再送 -->
+  <!-- ============================================================ -->
+  <div class="panel">
+    <h2>③ パケットの分割・並べ替え・再送</h2>
+    <p style="margin:0 0 14px; color:#555;">大きなデータを送るとき、そのまま一気に送るのではなく、小さく分割してから送り、受信側で元通りに組み立て直しています。</p>
+
+    <div class="task-box">
+      <h3>📋 メッセージを送って、パケットが届く順番を観察しよう</h3>
+      <p style="margin:0;">好きなメッセージを入力し、①でパケットを作成、②で送信してみましょう。パケットに分割されてネットワークを流れていく様子と、届いた順番が送った順番と同じとは限らないことに注目してみましょう。</p>
+    </div>
+
+    <div class="controls">
+      <div class="control-group msg-field">
+        <label for="pkMsgInput">送るメッセージ</label>
+        <input type="text" id="pkMsgInput" maxlength="24" value="たろうさん、こんにちは！" placeholder="メッセージを入力">
+      </div>
+      <div class="control-group">
+        <label for="pkPacketSize">1パケットの文字数</label>
+        <select id="pkPacketSize">
+          <option value="2">2文字</option>
+          <option value="3" selected>3文字</option>
+          <option value="4">4文字</option>
+          <option value="5">5文字</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="pkSrcInput">送信元</label>
+        <input type="text" id="pkSrcInput" maxlength="10" value="PC-A" style="width:110px;">
+      </div>
+      <div class="control-group">
+        <label for="pkDstInput">宛先</label>
+        <input type="text" id="pkDstInput" maxlength="10" value="PC-B" style="width:110px;">
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+      <button id="pkBuildBtn">① 📦 パケットを作成する</button>
+      <button id="pkSendBtn" disabled>② 📤 送信する</button>
+      <div class="check-field" style="padding-bottom:0;">
+        <input type="checkbox" id="pkLossToggle">
+        <label for="pkLossToggle">パケットロスと再送をシミュレートする</label>
+      </div>
+    </div>
+
+    <p style="margin:0 0 8px; font-weight:bold; color:#555;">📦 作成されたパケット</p>
+    <div class="packets-area" id="pkPacketsArea"><span style="color:#999; font-size:14px;">まだパケットが作成されていません</span></div>
+
+    <div class="network-area">
+      <div class="node-box"><div class="icon">💻</div>送信者<br><span style="white-space:nowrap;">（<span id="pkSrcLabel">PC-A</span>）</span></div>
+      <div class="track" id="pkTrack"></div>
+      <div class="node-box"><div class="icon">🖥️</div>受信者<br><span style="white-space:nowrap;">（<span id="pkDstLabel">PC-B</span>）</span></div>
+    </div>
+
+    <div class="log-area" id="pkLogArea">「①パケットを作成する」から始めましょう。</div>
+
+    <p style="margin:0 0 8px; font-weight:bold; color:#555;">📥 受信トレイ（届いた順）</p>
+    <div class="tray-area" id="pkTrayArea"><span style="color:#999; font-size:14px;">まだパケットが届いていません</span></div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button id="pkReassembleBtn" disabled>③ 🔀 並べ替えて元のメッセージを復元する</button>
+    </div>
+
+    <div class="result-box" id="pkResultBox"></div>
+
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- ③ ルーティング（発展） -->
+  <!-- ============================================================ -->
+  <div class="panel">
+    <h2>④（発展）ルーティング</h2>
+    <p style="margin:0 0 14px; color:#555;">ルーターは、届いたパケットの「宛先」を見て、自分のルーティングテーブルを確認し、次にどのルーターへ転送するかを1つずつ判断しています。この「次のルーターへ転送する」1回分を「1ホップ」と数えます。</p>
+
+    <div class="task-box">
+      <h3>📋 パケットがどの経路を通るか観察しよう</h3>
+      <p style="margin:0;">「送信する」でPC-AからPC-Bへパケットを送り、どのルーターを経由するか見てみましょう。ルーター（R1〜R4）をクリックすると「故障中」にでき、経路がどう変わるかも確認できます。</p>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+      <button id="rtSendBtn">📤 送信する</button>
+      <button id="rtResetBtn" class="ghost">🔧 すべてのルーターを復旧させる</button>
+    </div>
+
+    <div class="diagram-frame">
+      <div id="rtDiagram" class="scale-diagram">
+        <svg class="link-layer" id="rtLinkLayer"></svg>
+      </div>
+    </div>
+
+    <div class="info-box" style="margin-top:0; margin-bottom:14px;">
+      <strong>操作方法：</strong>ルーター（R1〜R4）をクリックすると「故障中」⇔「復旧」を切り替えられます。PC-A・PC-Bは固定です。
+    </div>
+
+    <p style="margin:0 0 8px; font-weight:bold; color:#555;">📋 現在のルーティングテーブル（宛先：PC-B）</p>
+    <table id="rtRouteTable" style="margin-bottom:16px;">
+      <thead><tr><th>ルーター</th><th>状態</th><th>次の転送先</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="log-area" id="rtLogArea">「送信する」を押してパケットを送ってみましょう。</div>
+
+    <div class="task-box" style="margin-top:20px;">
+      <h3>📋（＋α）ホップ数が少ない経路が、いつも一番速いとは限らない？</h3>
+      <p style="margin:0 0 14px;">今度は、それぞれの回線に「速さ（伝送にかかる時間）」が設定されたネットワークです。回線には数字（ms＝ミリ秒）が書かれています。ホップ数が少ない経路と、ホップ数は多いが回線が速い経路、どちらが効率よく届くか予想してから送信してみましょう。</p>
+      <button id="rtStartAdvancedBtn">🔬 このコンテンツを始める</button>
+    </div>
+
+    <div id="rtAdvancedContent" style="display:none; margin-top:16px;">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+        <button id="rtSendBtn2">📤 送信する</button>
+        <button id="rtResetBtn2" class="ghost">🔧 すべてのルーターを復旧させる</button>
+      </div>
+
+      <div class="diagram-frame">
+        <div id="rtDiagram2" class="scale-diagram">
+          <svg class="link-layer" id="rtLinkLayer2"></svg>
+        </div>
+      </div>
+
+      <div class="info-box" style="margin-top:0; margin-bottom:14px;">
+        <strong>操作方法：</strong>ルーター（R1〜R6）をクリックすると「故障中」⇔「復旧」を切り替えられます。回線上の数字は、そのリンクを通るのにかかる時間（ms）です。
+      </div>
+
+      <p style="margin:0 0 8px; font-weight:bold; color:#555;">📋 現在のルーティングテーブル（宛先：PC-B、最も速い経路を自動選択）</p>
+      <table id="rtRouteTable2" style="margin-bottom:16px;">
+        <thead><tr><th>ルーター</th><th>状態</th><th>次の転送先</th><th>PC-Bまでの合計時間</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="log-area" id="rtLogArea2">「送信する」を押してパケットを送ってみましょう。</div>
+
+    </div>
+
+  </div>
+
+<div id="s3_app">
+  <div class="panel">
+    <h2>⑤（発展）ネットワークトラブルを改善しよう</h2>
+    <div class="toolbar">
+      <button data-add="pc">＋ PC</button>
+      <button data-add="server">＋ サーバー</button>
+      <button data-add="switch">＋ スイッチ</button>
+      <button data-add="router">＋ ルーター</button>
+      <button data-add="onu">＋ ONU</button>
+      <button data-add="ap">＋ AP</button>
+      <div class="toolbar-break"></div>
+      <button id="s3_cableModeBtn">🔌 ケーブル接続モード</button>
+      <button id="s3_selectModeBtn" class="active">🖱 選択/設定モード</button>
+      <button id="s3_deleteModeBtn">🗑 削除モード</button>
+      <div class="sep"></div>
+      <button id="s3_resetBtn">🧹 まっさらにする</button>
+      <span id="s3_modeIndicator" class="mode-indicator mode-select">🖱 現在のモード：選択/設定モード</span>
+      <div class="toolbar-break"></div>
+      <select id="s3_missionSelect">
+        <option value="">— お題を選んで読み込む —</option>
+        <option value="m1">お題1：なぜか届かない（配線ミス）</option>
+        <option value="m2">お題2：なぜか届かない（サブネット設定ミス）</option>
+        <option value="m3">お題3：なぜか届かない（ゲートウェイ設定ミス）</option>
+      </select>
+    </div>
+    <main>
+      <div id="s3_canvasWrap">
+        <div id="s3_canvasInner"></div>
+        <svg id="s3_cableLayer"></svg>
+        <div id="s3_canvas"></div>
+      </div>
+      <aside id="s3_sidePanel">
+        <div class="subpanel" id="s3_settingsPanelWrap">
+          <h3>⚙️ 機器の設定</h3>
+          <div id="s3_settingsPanel"><p class="hint">機器（またはルーターの各ポート）をクリックすると、ここに設定が表示されます。</p></div>
+        </div>
+        <div class="subpanel" id="s3_diagnosisPanel">
+          <h3>🩺 通信診断</h3>
+          <label>送信元
+            <select id="s3_srcSelect"></select>
+          </label>
+          <label>宛先
+            <select id="s3_dstSelect"></select>
+          </label>
+          <button id="s3_diagBtn" class="primary">診断する</button>
+          <div id="s3_diagResult"></div>
+        </div>
+        <div class="subpanel">
+          <div class="legend">
+            <span><i style="background:var(--pc)"></i>PC</span>
+            <span><i style="background:var(--server)"></i>サーバー</span>
+            <span><i style="background:var(--switch)"></i>スイッチ</span>
+            <span><i style="background:var(--router)"></i>ルーター</span>
+            <span><i style="background:var(--onu)"></i>ONU</span>
+            <span><i style="background:var(--ap)"></i>AP</span>
+          </div>
+          <small class="note">スイッチ・ONU・アクセスポイントは配線をまとめる／中継するだけの機器なので設定はありません。ルーターは最大4つのポートを持ち、ポートごとに別々のネットワークに所属できます（ポートの小さな丸をクリック）。</small>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 状態 ---------- */
+  const state = {
+    devices: [],   // {id,type,x,y,ip,mask,gateway, ports:[{ip,mask}] (routerのみ,4つ)}
+    cables: [],    // {id, a:{deviceId,port}, b:{deviceId,port}}  port:null(pc/server/switch) or 0-3(router)
+    mode: 'select',
+    pendingPort: null,
+    nextId: 1,
+    selected: null, // {deviceId, port}
+    highlight: new Set(), // 診断で怪しいと判定された device.id の集合
+    currentMission: null,
+    hintStage: 0,
+  };
+
+  // 選択式入力の候補(自由入力ではなく、ここから選ばせることで誤入力・細かい見比べの負担を減らす)
+  const IP_OPTIONS = ['', '192.168.1.1','192.168.1.10','192.168.1.20','192.168.1.99','192.168.2.1','192.168.2.10','192.168.3.1','192.168.3.10'];
+  const MASK_OPTIONS = ['', '255.255.255.0','255.255.0.0','255.0.0.0'];
+  function optionsHtml(list, selected){
+    return list.map(v=>`<option value="${v}" ${v===selected?'selected':''}>${v===''?'（未設定）':v}</option>`).join('');
+  }
+
+  const HINTS = {
+    m1: [
+      '図をよく見て、ケーブルがつながっていない場所がないか探してみましょう。',
+      'PCと、その右どなりのスイッチの間に注目してください。',
+      'PCと1つ目のスイッチの間にケーブルがありません。「ケーブル接続モード」にして、PCの丸とスイッチの丸をつないでみましょう。'
+    ],
+    m2: [
+      'まずは「ケーブル接続モード」にして、ONU（🌐）に何をつなぐべきか考えてみましょう。ONUの相手は、いつも同じ種類の機器です。',
+      'ONUには必ずルーター（📡）をつなぎます。ルーターには「WAN」と書かれたポートが1つだけあり、ONUはそこにつなぎます。そのあと、残りの「LAN」ポートから他の機器へ配線を伸ばしていきましょう。ポートが足りないときは、スイッチ（🔀）で分岐できます。',
+      '正しい順番は「ONU → ルーターのWANポート → ルーターのLANポート → スイッチ → PC・アクセスポイント」です。ルーターのLANポートとスイッチの間を1本つなぎ、スイッチからPC2台とアクセスポイントへ、それぞれケーブルを伸ばしましょう。'
+    ],
+    m3: [
+      '図をよく見て、ケーブルがつながっていない場所がないか探してみましょう。',
+      '2つ目のスイッチと、サーバーの間に注目してください。',
+      '2つ目のスイッチとサーバーの間にケーブルがありません。「ケーブル接続モード」にして、スイッチの丸とサーバーの丸をつないでみましょう。'
+    ]
+  };
+
+  const CANVAS_W = 900, CANVAS_H = 560;
+  const SIZE = {pc:{w:100,h:80}, server:{w:100,h:80}, switch:{w:100,h:80}, router:{w:100,h:80}, onu:{w:100,h:80}, ap:{w:100,h:80}};
+  const ICONS = {pc:'🖥️', server:'🗄️', switch:'🔀', router:'📡', onu:'🌐', ap:'📶'};
+  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
+  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチ・ルーターは複数ポートを持つ
+  const PORTS_COUNT = {pc:1, server:1, switch:4, router:4, onu:1, ap:1};
+  // ルーターのポート0は「WANポート」(ONU・回線側)、残りは「LANポート」(家庭内側)。
+  // 多くのルーターはポート数4(WAN+LAN×3)だが、機器(d.portsCount)ごとに
+  // ポート数を上書きできるようにしてある(例:お題2はWAN+LAN×1の2ポート)。
+  const WAN_PORT = 0;
+  function routerPortCount(d){ return d.portsCount || PORTS_COUNT[d.type] || 4; }
+  function routerPortIds(d){ return Array.from({length: routerPortCount(d)}, (_,i)=>i); }
+  function routerPortLabel(pi, portsCount){
+    if(pi===WAN_PORT) return 'WAN';
+    return (portsCount||4)<=2 ? 'LAN' : 'LAN'+pi;
+  }
+  function routerPortIpText(port, pi){
+    if(pi===WAN_PORT) return port.ip || '自動取得(ISP割当)';
+    return port.ip || '未設定';
+  }
+  function portOffsets(type, sz, portsCount){
+    const n = portsCount || PORTS_COUNT[type] || 1;
+    if(n===4){
+      return [ [sz.w/2, -4], [sz.w+4, sz.h/2], [sz.w/2, sz.h+4], [-4, sz.h/2] ]; // 上/右/下/左
+    }
+    if(n===2){
+      return [ [-4, sz.h/2], [sz.w+4, sz.h/2] ]; // 左:WAN 右:LAN
+    }
+    // 下辺中央の1ポートのみ。機器名・IPはブロック内に収まるため、すぐ下でよい
+    return [ [sz.w/2, sz.h+4] ];
+  }
+
+  const canvas = document.getElementById('canvas');
+  const svg = document.getElementById('cableLayer');
+  const canvasWrap = document.getElementById('canvasWrap');
+
+  /* ---------- ユーティリティ: IP計算 ---------- */
+  function ipValid(ip){
+    if(typeof ip!=='string') return false;
+    const m = ip.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if(!m) return false;
+    return m.slice(1,5).every(o=>Number(o)>=0 && Number(o)<=255);
+  }
+  function ipToInt(ip){
+    const p = ip.trim().split('.').map(Number);
+    return ((p[0]<<24) | (p[1]<<16) | (p[2]<<8) | p[3]) >>> 0;
+  }
+  function networkId(ip, mask){
+    if(!ipValid(ip) || !ipValid(mask)) return null;
+    return (ipToInt(ip) & ipToInt(mask)) >>> 0;
+  }
+  function intToDotted(n){
+    return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
+  }
+
+  /* ---------- 機器の生成 ----------
+     このやさしい版では、IP・マスク・ゲートウェイは自動設定(読み取り専用)。
+     生徒が確認・操作するのは「配線（ケーブルのつなぎ方）」だけ。 */
+  function newDevice(type, x, y, portsCount){
+    const d = {id:'d'+(state.nextId++), type, x, y};
+    if(type==='pc' || type==='server'){
+      state.autoHostCounter = (state.autoHostCounter||0) + 10;
+      d.ip = '192.168.1.'+state.autoHostCounter;
+      d.mask='255.255.255.0';
+      d.gateway='192.168.1.1';
+    } else if(type==='router'){
+      if(portsCount===2){
+        // WAN+LAN×1の2ポート構成(家庭内ネットワーク組み立て課題など、LANが1つのネットワークで足りる場合)
+        d.portsCount = 2;
+        d.ports = [
+          {ip:'', mask:'255.255.255.0'},            // WAN
+          {ip:'192.168.1.1', mask:'255.255.255.0'}  // LAN
+        ];
+      } else {
+        d.ports = [
+          {ip:'', mask:'255.255.255.0'},
+          {ip:'192.168.2.1', mask:'255.255.255.0'},
+          {ip:'', mask:'255.255.255.0'},
+          {ip:'192.168.1.1', mask:'255.255.255.0'}
+        ];
+      }
+    }
+    return d;
+  }
+  function addDevice(type){
+    const x = 40 + Math.random()*500;
+    const y = 40 + Math.random()*380;
+    const d = newDevice(type, x, y);
+    state.devices.push(d);
+    render();
+  }
+
+  /* ---------- ポート座標 ---------- */
+  function portPoint(device, port){
+    const sz = SIZE[device.type];
+    const offs = portOffsets(device.type, sz, device.portsCount);
+    const idx = (port===null || port===undefined) ? 0 : port;
+    const o = offs[idx] || offs[0];
+    return {x: device.x + o[0], y: device.y + o[1]};
+  }
+
+  function nodeKey(deviceId, port){
+    const dev = state.devices.find(d=>d.id===deviceId);
+    if(!dev) return deviceId;
+    if(dev.type==='router') return deviceId+':'+port;
+    return deviceId; // pc/server/switch はデバイス全体で1ノード
+  }
+
+  /* ---------- レンダリング ---------- */
+  function render(){
+    canvas.innerHTML = '';
+    state.devices.forEach(d=>{
+      const el = document.createElement('div');
+      el.className = 'device '+d.type+(state.highlight.has(d.id)?' ng-glow':'');
+      el.style.left = d.x+'px';
+      el.style.top = d.y+'px';
+      el.dataset.id = d.id;
+
+      const icon = document.createElement('div');
+      icon.className='icon';
+      el.appendChild(icon);
+
+      // 機器名はブロック内の上部、IPアドレス（PC/サーバーのみ）はブロック内の下部に表示
+      const glyph = document.createElement('div');
+      glyph.className='icon-glyph';
+      glyph.textContent = ICONS[d.type];
+      icon.appendChild(glyph);
+
+      const labelIn = document.createElement('div');
+      labelIn.className='label-in';
+      labelIn.textContent = LABELS[d.type];
+      if(LABELS[d.type].length >= 6){ labelIn.style.fontSize='9.5px'; } // 長い機器名（アクセスポイント等）はブロック幅に収まるよう縮小
+      icon.appendChild(labelIn);
+
+      if(d.type==='pc' || d.type==='server'){
+        const ipl = document.createElement('div');
+        ipl.className='ipline-in';
+        ipl.textContent = d.ip ? d.ip : '未設定';
+        icon.appendChild(ipl);
+      }
+
+      canvas.appendChild(el);
+      makeDraggable(el, d);
+
+      el.addEventListener('click', (e)=>{
+        if(e.target.closest('.port-dot')) return;
+        if(el.dataset.dragged==='1'){ el.dataset.dragged='0'; return; }
+        // ケーブル接続モード中でも、本体クリックは常に設定確認として扱う(接続はポートの丸で行う)
+        onDeviceBodyClick(d);
+      });
+
+      const portCount = d.portsCount || PORTS_COUNT[d.type] || 1;
+      for(let pi=0; pi<portCount; pi++){
+        const pt = portPoint(d, pi);
+        const dot = document.createElement('div');
+        dot.className='port-dot';
+        dot.style.left = (pt.x - d.x - 8.5)+'px';
+        dot.style.top = (pt.y - d.y - 8.5)+'px';
+        if(d.type==='router'){
+          const plabel = document.createElement('span');
+          plabel.className='plabel';
+          plabel.textContent = routerPortLabel(pi, portCount)+': '+routerPortIpText(d.ports[pi], pi);
+          dot.appendChild(plabel);
+          dot.title = routerPortLabel(pi, portCount)+'ポート: '+routerPortIpText(d.ports[pi], pi);
+        } else if(d.type==='pc' || d.type==='server'){
+          dot.title = 'ポート: '+(d.ip || '未設定');
+        } else {
+          dot.title = 'ポート'+(pi+1)+'（スイッチは全ポートが同じネットワークになります）';
+        }
+        if(state.pendingPort && state.pendingPort.deviceId===d.id && state.pendingPort.port===pi){
+          dot.classList.add('pending');
+        }
+        dot.addEventListener('click',(e)=>{
+          e.stopPropagation();
+          if(state.mode==='cable'){
+            onPortClick(d.id, pi);
+          } else if(state.mode==='delete'){
+            if(confirm('「'+LABELS[d.type]+'」を削除します。よろしいですか？\n（接続されているケーブルも削除されます）')){
+              state.devices = state.devices.filter(x=>x.id!==d.id);
+              state.cables = state.cables.filter(c=>c.a.deviceId!==d.id && c.b.deviceId!==d.id);
+              render();
+            }
+          } else {
+            state.selected = (d.type==='router') ? {deviceId:d.id, port:pi} : {deviceId:d.id, port:null};
+            showSettings();
+          }
+        });
+        el.appendChild(dot);
+      }
+    });
+    drawCables();
+    refreshSelectOptions();
+    highlightMode();
+  }
+
+  function drawCables(){
+    svg.innerHTML='';
+    state.cables.forEach(c=>{
+      const devA = state.devices.find(x=>x.id===c.a.deviceId);
+      const devB = state.devices.find(x=>x.id===c.b.deviceId);
+      if(!devA||!devB) return;
+      const pa = portPoint(devA, c.a.port);
+      const pb = portPoint(devB, c.b.port);
+
+      // クリック判定を広くするための透明な太い線（見た目には出ないが、ここをクリックすれば削除できる）
+      const hit = document.createElementNS('http://www.w3.org/2000/svg','line');
+      hit.setAttribute('x1',pa.x); hit.setAttribute('y1',pa.y);
+      hit.setAttribute('x2',pb.x); hit.setAttribute('y2',pb.y);
+      hit.classList.add('hit-area');
+      hit.addEventListener('click', ()=>{
+        if(state.mode==='delete'){
+          if(confirm('このケーブルを削除します。よろしいですか？')){
+            state.cables = state.cables.filter(x=>x.id!==c.id);
+            render();
+          }
+        }
+      });
+      svg.appendChild(hit);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',pa.x); line.setAttribute('y1',pa.y);
+      line.setAttribute('x2',pb.x); line.setAttribute('y2',pb.y);
+      line.classList.add('deletehint');
+      line.style.pointerEvents='none';
+      svg.appendChild(line);
+    });
+  }
+
+  /* ---------- ドラッグ ---------- */
+  function makeDraggable(el, device){
+    let startX, startY, origX, origY, moved=false;
+    el.addEventListener('pointerdown',(e)=>{
+      if(e.target.classList.contains('port-dot')) return;
+      el.setPointerCapture(e.pointerId);
+      startX=e.clientX; startY=e.clientY; origX=device.x; origY=device.y; moved=false;
+      el.dataset.dragged='0';
+      function onMove(ev){
+        const dx=ev.clientX-startX, dy=ev.clientY-startY;
+        if(Math.abs(dx)>3||Math.abs(dy)>3) moved=true;
+        if(moved){
+          device.x = Math.max(0, Math.min(CANVAS_W-104, origX+dx));
+          device.y = Math.max(0, Math.min(CANVAS_H-90, origY+dy));
+          el.style.left = device.x+'px';
+          el.style.top = device.y+'px';
+          repositionPortDots(el, device);
+          drawCables();
+          el.dataset.dragged='1';
+        }
+      }
+      function onUp(ev){
+        el.releasePointerCapture(e.pointerId);
+        el.removeEventListener('pointermove',onMove);
+        el.removeEventListener('pointerup',onUp);
+      }
+      el.addEventListener('pointermove',onMove);
+      el.addEventListener('pointerup',onUp);
+    });
+  }
+  function repositionPortDots(el, device){
+    const dots = el.querySelectorAll('.port-dot');
+    dots.forEach((dot,pi)=>{
+      const pt = portPoint(device, pi);
+      dot.style.left = (pt.x - device.x - 8.5)+'px';
+      dot.style.top = (pt.y - device.y - 8.5)+'px';
+    });
+  }
+
+  /* ---------- モード切替 ---------- */
+  function setMode(m){
+    state.mode = m;
+    state.pendingPort = null;
+    highlightMode();
+    render();
+  }
+  function highlightMode(){
+    document.getElementById('cableModeBtn').classList.toggle('active', state.mode==='cable');
+    document.getElementById('selectModeBtn').classList.toggle('active', state.mode==='select');
+    document.getElementById('deleteModeBtn').classList.toggle('active', state.mode==='delete');
+    const modeLabels = {
+      cable:'🔌 現在のモード：ケーブル接続モード',
+      select:'🖱 現在のモード：選択/設定モード',
+      delete:'🗑 現在のモード：削除モード（クリックで削除）'
+    };
+    const indicator = document.getElementById('modeIndicator');
+    if(indicator){
+      indicator.textContent = modeLabels[state.mode] || '';
+      indicator.className = 'mode-indicator mode-'+state.mode;
+    }
+    const wrap = document.getElementById('canvasWrap');
+    if(wrap){
+      wrap.classList.toggle('mode-delete', state.mode==='delete');
+    }
+  }
+
+  function onDeviceBodyClick(d){
+    if(state.mode==='delete'){
+      if(confirm('「'+LABELS[d.type]+'」を削除します。よろしいですか？\n（接続されているケーブルも削除されます）')){
+        state.devices = state.devices.filter(x=>x.id!==d.id);
+        state.cables = state.cables.filter(c=>c.a.deviceId!==d.id && c.b.deviceId!==d.id);
+        render();
+      }
+    } else {
+      // 選択モードでもケーブル接続モードでも、本体クリックは設定確認として扱う
+      state.selected = {deviceId:d.id, port:null};
+      showSettings();
+    }
+  }
+
+  function onPortClick(deviceId, port){
+    if(state.mode==='cable'){
+      if(!state.pendingPort){
+        state.pendingPort = {deviceId, port};
+        render();
+      } else {
+        if(state.pendingPort.deviceId===deviceId && state.pendingPort.port===port){
+          state.pendingPort = null; render(); return;
+        }
+        state.cables.push({id:'c'+(state.nextId++), a:state.pendingPort, b:{deviceId,port}});
+        state.pendingPort = null;
+        render();
+      }
+    } else if(state.mode==='select'){
+      state.selected = {deviceId, port};
+      showSettings();
+    }
+  }
+
+  /* ---------- 設定パネル ---------- */
+  function showSettings(){
+    const panel = document.getElementById('settingsPanel');
+    if(!state.selected){ panel.innerHTML = '<p class="hint">機器をクリックすると設定が表示されます</p>'; return; }
+    const dev = state.devices.find(d=>d.id===state.selected.deviceId);
+    if(!dev){ state.selected=null; panel.innerHTML=''; return; }
+
+    if(dev.type==='switch'){
+      panel.innerHTML = '<div class="devtitle">🔀 スイッチ</div><p class="hint">スイッチには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
+      return;
+    }
+
+    if(dev.type==='ap'){
+      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチやルーターとつなぎます。</p>';
+      return;
+    }
+
+    if(dev.type==='onu'){
+      panel.innerHTML = '<div class="devtitle">🌐 ONU（回線終端装置）</div><p class="hint">回線事業者から届く光回線の信号を、家庭内の機器が使える形に変換する機器です。家庭内ネットワークの「入り口」にあたり、通常はこのすぐ後ろに必ずルーターをつなぎます。</p>';
+      return;
+    }
+
+    if(dev.type==='router'){
+      const pi = state.selected.port!==null ? state.selected.port : 0;
+      const port = dev.ports[pi];
+      const portsCount = routerPortCount(dev);
+      const isWan = pi===WAN_PORT;
+      const lanWord = portsCount<=2 ? 'LANポート' : `LANポート${pi}`;
+      const roleLabel = isWan ? 'WANポート（ONU・回線側）' : `${lanWord}（家庭内側）`;
+      const otherPortsNote = portsCount<=2
+        ? 'ほかのポートは、機器のまわりのもう1つの丸（WAN/LAN）をクリックすると確認できます。'
+        : 'ほかのポートは、機器のまわりの他の丸（WAN/LAN1〜3）をクリックすると確認できます。';
+      panel.innerHTML = `
+        <div class="devtitle">📡 ルーター — ${roleLabel}</div>
+        <div class="field"><label>IPアドレス</label><div class="roval">🔒 ${routerPortIpText(port, pi)}</div></div>
+        <div class="field"><label>サブネットマスク</label><div class="roval">🔒 ${port.mask || '（未設定）'}</div></div>
+        <p class="hint">これらの設定はあらかじめ自動で設定されています（変更できません）。このシミュレーターでは「配線（ケーブルのつなぎ方）」だけを確認します。ルーターには、ONU・回線側につなぐ「WANポート」と、家庭内の機器をつなぐ「LANポート」があります。${otherPortsNote}</p>
+      `;
+      return;
+    }
+
+    // pc / server
+    panel.innerHTML = `
+      <div class="devtitle">${dev.type==='pc'?'🖥️ PC':'🗄️ サーバー'}</div>
+      <div class="field"><label>IPアドレス</label><div class="roval">🔒 ${dev.ip || '（未設定）'}</div></div>
+      <div class="field"><label>サブネットマスク</label><div class="roval">🔒 ${dev.mask || '（未設定）'}</div></div>
+      <div class="field"><label>デフォルトゲートウェイ</label><div class="roval">🔒 ${dev.gateway || '（未設定）'}</div></div>
+      <p class="hint">これらの設定はあらかじめ自動で設定されています（変更できません）。このシミュレーターでは「配線（ケーブルのつなぎ方）」だけを確認します。</p>
+    `;
+  }
+
+  /* ---------- 送受信元セレクト ---------- */
+  function refreshSelectOptions(){
+    const endpoints = state.devices.filter(d=>d.type==='pc'||d.type==='server');
+    [['srcSelect'],['dstSelect']].forEach(([id])=>{
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">選択してください</option>' +
+        endpoints.map(d=>`<option value="${d.id}">${LABELS[d.type]} (${d.ip||'IP未設定'})</option>`).join('');
+      if(endpoints.some(d=>d.id===prev)) sel.value = prev;
+    });
+  }
+
+  /* ---------- セグメント計算 (Union-Find) ---------- */
+  function computeSegments(){
+    const parent = {};
+    function find(x){ if(parent[x]===undefined) parent[x]=x; while(parent[x]!==x){ parent[x]=parent[parent[x]]; x=parent[x]; } return x; }
+    function union(a,b){ const ra=find(a), rb=find(b); if(ra!==rb) parent[ra]=rb; }
+
+    // すべてのノードを登録
+    state.devices.forEach(d=>{
+      if(d.type==='router'){
+        routerPortIds(d).forEach(pi=> find(nodeKey(d.id,pi)) );
+      } else {
+        find(nodeKey(d.id,null));
+      }
+    });
+    state.cables.forEach(c=>{
+      union(nodeKey(c.a.deviceId,c.a.port), nodeKey(c.b.deviceId,c.b.port));
+    });
+    return { find };
+  }
+
+  /* ---------- ルーターグラフ（セグメント間の到達性） ---------- */
+  function routerGraph(find){
+    // segmentId -> Set(routerDeviceId)
+    const segRouters = {};
+    state.devices.filter(d=>d.type==='router').forEach(r=>{
+      routerPortIds(r).forEach(pi=>{
+        const seg = find(nodeKey(r.id,pi));
+        if(!segRouters[seg]) segRouters[seg]=new Set();
+        segRouters[seg].add(r.id+':'+pi);
+      });
+    });
+    return segRouters;
+  }
+
+  function segmentsReachable(find, startSeg){
+    // startSeg から、ルーターを何台でも経由して到達できるセグメント集合を返す(BFS)
+    const visited = new Set([startSeg]);
+    const queue=[startSeg];
+    while(queue.length){
+      const seg = queue.shift();
+      // このセグメントに顔を出しているルーターのポートを探す
+      state.devices.filter(d=>d.type==='router').forEach(r=>{
+        const myPorts = routerPortIds(r).filter(pi=> find(nodeKey(r.id,pi))===seg );
+        if(myPorts.length===0) return;
+        // このルーターの他のポートのセグメントへ進める
+        routerPortIds(r).forEach(pi=>{
+          const otherSeg = find(nodeKey(r.id,pi));
+          if(!visited.has(otherSeg)){ visited.add(otherSeg); queue.push(otherSeg); }
+        });
+      });
+    }
+    return visited;
+  }
+
+  /* ---------- 診断ロジック ---------- */
+  function diagnose(){
+    const resultBox = document.getElementById('diagResult');
+    const srcId = document.getElementById('srcSelect').value;
+    const dstId = document.getElementById('dstSelect').value;
+    if(!srcId || !dstId || srcId===dstId){
+      resultBox.innerHTML = '<div class="verdict ng">送信元と宛先を選んでください</div>';
+      return;
+    }
+    const src = state.devices.find(d=>d.id===srcId);
+    const dst = state.devices.find(d=>d.id===dstId);
+    const steps = [];
+    state.highlight = new Set();
+    const ok = (label, detail)=> steps.push({label, detail, status:'ok'});
+    const ng = (label, detail, glowIds)=>{
+      steps.push({label, detail, status:'ng'});
+      (glowIds||[]).forEach(id=> state.highlight.add(id));
+    };
+
+    function finish(success){
+      renderSteps(steps, success);
+      render(); // ハイライトを画面に反映
+    }
+
+    // このやさしい版では、生徒にIPアドレスの計算はさせない。
+    // ただし「本来ルーターを挟んで別ネットワークになるはずの機器同士を、
+    // ルーターを使わずに直結してしまった」ミスだけは、
+    // 自動設定済みのIP(非表示の判定材料)を使って裏側で検知する。
+
+    const isIsolated = (id)=> !state.cables.some(c=>c.a.deviceId===id || c.b.deviceId===id);
+
+    if(isIsolated(src.id)){
+      ng('送信元の配線', '送信元の機器に、ケーブルが1本もつながっていません', [src.id]);
+      return finish(false);
+    }
+    ok('送信元の配線', '送信元の機器はケーブルでつながっています');
+
+    if(isIsolated(dst.id)){
+      ng('宛先の配線', '宛先の機器に、ケーブルが1本もつながっていません', [dst.id]);
+      return finish(false);
+    }
+    ok('宛先の配線', '宛先の機器はケーブルでつながっています');
+
+    const {find} = computeSegments();
+    const srcSeg = find(nodeKey(src.id,null));
+    const dstSeg = find(nodeKey(dst.id,null));
+
+    if(srcSeg===dstSeg){
+      const nSrc = networkId(src.ip, src.mask);
+      const nDst = networkId(dst.ip, dst.mask);
+      if(nSrc!==null && nDst!==null && nSrc!==nDst){
+        const unusedRouterIds = state.devices.filter(d=>d.type==='router' && !routerPortIds(d).some(pi=>find(nodeKey(d.id,pi))===srcSeg)).map(d=>d.id);
+        ng('配線のつながり方', '送信元と宛先が、ルーターを経由せずに直接つながってしまっています。間にルーターを挟むように配線をつなぎ直してください。', [src.id, dst.id, ...unusedRouterIds]);
+        return finish(false);
+      }
+      ok('配線のつながり', '送信元から宛先まで、ケーブルでひとつながりになっています');
+      return finish(true);
+    }
+
+    const reachable = segmentsReachable(find, srcSeg);
+    if(reachable.has(dstSeg)){
+      ok('配線のつながり', '送信元から宛先まで、ケーブルでひとつながりになっています');
+      return finish(true);
+    } else {
+      const routerIds = state.devices.filter(d=>d.type==='router').map(d=>d.id);
+      ng('配線のつながり', '送信元から宛先まで、ケーブルがひとつながりになっていません。途中の配線を確認してください', [src.id, dst.id, ...routerIds]);
+      return finish(false);
+    }
+  }
+
+  function renderSteps(steps, success, verdictLabels){
+    const labels = verdictLabels || {ok:'🎉 通信は成立します', ng:'🚫 通信は成立しません'};
+    const box = document.getElementById('diagResult');
+    box.innerHTML = steps.map(s=>`
+      <div class="step ${s.status}">
+        <div class="mark">${s.status==='ok'?'✅':'❌'}</div>
+        <div><strong>${s.label}</strong><br>${s.detail}</div>
+      </div>
+    `).join('') + `<div class="verdict ${success?'ok':'ng'}">${success? labels.ok : labels.ng}</div>`;
+  }
+
+  /* ---------- 診断ロジック（お題2: 家庭内ネットワークの組み立てチェック） ----------
+     このお題ではIPや別ネットワークの概念は一切使わず、
+     「すべての機器がケーブルでつながっているか」「ONUの相手が必ずルーターか」
+     という、配線の構造だけで判定する。 */
+  function diagnoseBuild(){
+    const steps = [];
+    state.highlight = new Set();
+    const ok = (label, detail)=> steps.push({label, detail, status:'ok'});
+    const ng = (label, detail, glowIds)=>{
+      steps.push({label, detail, status:'ng'});
+      (glowIds||[]).forEach(id=> state.highlight.add(id));
+    };
+    const verdictLabels = {ok:'🎉 ネットワークが正しく完成しました！すべての機器がインターネットに接続できます', ng:'🚫 まだ正しく完成していません'};
+    function finish(success){
+      renderSteps(steps, success, verdictLabels);
+      render();
+    }
+
+    const isIsolated = (id)=> !state.cables.some(c=>c.a.deviceId===id || c.b.deviceId===id);
+    const isolatedDevices = state.devices.filter(d=>isIsolated(d.id));
+    if(isolatedDevices.length>0){
+      ng('すべての機器の配線', 'ケーブルが1本もつながっていない機器があります。すべての機器を配線でつなぎましょう。', isolatedDevices.map(d=>d.id));
+      return finish(false);
+    }
+    ok('すべての機器の配線', 'すべての機器が、ケーブルでどこかとつながっています');
+
+    const onu = state.devices.find(d=>d.type==='onu');
+    if(onu){
+      const onuCable = state.cables.find(c=>c.a.deviceId===onu.id || c.b.deviceId===onu.id);
+      const onuIsA = onuCable.a.deviceId===onu.id;
+      const otherId = onuIsA ? onuCable.b.deviceId : onuCable.a.deviceId;
+      const otherPort = onuIsA ? onuCable.b.port : onuCable.a.port;
+      const otherDev = state.devices.find(d=>d.id===otherId);
+      if(!otherDev || otherDev.type!=='router'){
+        ng('ONUのつなぎ先', 'ONU（回線終端装置）には、必ずルーターを直接つなぎます。ONUにスイッチやPC・APなどを直接つなぐことはできません。', [onu.id, otherDev?otherDev.id:null].filter(Boolean));
+        return finish(false);
+      }
+      if(otherPort !== WAN_PORT){
+        ng('ONUのつなぎ先ポート', `ONUは、ルーターの「WANポート」につなぎます。今つながっているのは${routerPortLabel(otherPort, routerPortCount(otherDev))}ポートです。`, [onu.id, otherDev.id]);
+        return finish(false);
+      }
+      const wanMisuse = state.cables.find(c=>{
+        if(c===onuCable) return false;
+        const touchesWan = (end)=> end.deviceId===otherDev.id && end.port===WAN_PORT;
+        return touchesWan(c.a) || touchesWan(c.b);
+      });
+      if(wanMisuse){
+        const intruderId = wanMisuse.a.deviceId===otherDev.id ? wanMisuse.b.deviceId : wanMisuse.a.deviceId;
+        ng('WANポートの使い方', 'ルーターのWANポートには、ONU以外の機器をつながないでください。', [otherDev.id, intruderId]);
+        return finish(false);
+      }
+      ok('ONUのつなぎ先', 'ONUは、ルーターのWANポートに正しくつながっています');
+    }
+
+    const parent = {};
+    function find(x){ if(parent[x]===undefined) parent[x]=x; while(parent[x]!==x){ parent[x]=parent[parent[x]]; x=parent[x]; } return x; }
+    function union(a,b){ const ra=find(a), rb=find(b); if(ra!==rb) parent[ra]=rb; }
+    state.devices.forEach(d=> find(d.id));
+    state.cables.forEach(c=> union(c.a.deviceId, c.b.deviceId));
+    const root = find(state.devices[0].id);
+    const disconnected = state.devices.filter(d=> find(d.id)!==root);
+    if(disconnected.length>0){
+      ng('ネットワーク全体のつながり', 'ネットワークが、つながっていない複数のグループに分かれてしまっています。すべての機器が1つのネットワークとしてつながるように配線しましょう。', disconnected.map(d=>d.id));
+      return finish(false);
+    }
+    ok('ネットワーク全体のつながり', 'すべての機器が、1つのネットワークとしてつながっています');
+    return finish(true);
+  }
+
+  /* ---------- ヒント ---------- */
+  function updateHintUI(){
+    const emptyMsg = document.getElementById('hintEmpty');
+    const btn = document.getElementById('hintBtn');
+    const box = document.getElementById('hintBox');
+    if(!state.currentMission){
+      emptyMsg.style.display='block'; btn.style.display='none'; box.innerHTML='';
+      return;
+    }
+    emptyMsg.style.display='none'; btn.style.display='block';
+    const hints = HINTS[state.currentMission] || [];
+    btn.textContent = state.hintStage>=hints.length ? 'すべて見た' : `ヒントを見る（${state.hintStage+1}/${hints.length}）`;
+    btn.disabled = state.hintStage>=hints.length;
+    box.innerHTML = hints.slice(0, state.hintStage).map((h,i)=>`<div class="hintline"><b>ヒント${i+1}：</b>${h}</div>`).join('');
+  }
+  document.getElementById('hintBtn').addEventListener('click', ()=>{
+    const hints = HINTS[state.currentMission] || [];
+    if(state.hintStage < hints.length) state.hintStage++;
+    updateHintUI();
+  });
+
+  /* ---------- ミッション ---------- */
+  function clearAll(){
+    state.devices=[]; state.cables=[]; state.pendingPort=null; state.selected=null; state.nextId=1;
+    state.highlight = new Set(); state.currentMission=null; state.hintStage=0; state.autoHostCounter=0;
+    updateHintUI();
+  }
+
+  function loadMission(key){
+    clearAll();
+    if(key==='m2'){
+      loadBuildMission();
+      return;
+    }
+    // お題1・3は同じ構成(PC-スイッチ-ルーター-スイッチ-サーバー)。
+    // 違うのは、3か所ある配線のうちどこが1本抜けているか、という点だけ。
+    const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
+    const sw1 = newDevice('switch', 220, 120);
+    const rt1 = newDevice('router', 380, 110);
+    rt1.ports[3] = {ip:'192.168.1.1', mask:'255.255.255.0'}; // 左ポート: PC側のネットワーク
+    rt1.ports[1] = {ip:'192.168.2.1', mask:'255.255.255.0'}; // 右ポート: サーバー側のネットワーク
+    const sw2 = newDevice('switch', 560, 120);
+    const sv1 = newDevice('server', 700, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
+    state.devices.push(pc1, sw1, rt1, sw2, sv1);
+
+    const linkPcSw = {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:3}};
+    const linkSwRt = {id:'c'+(state.nextId++), a:{deviceId:sw1.id,port:1}, b:{deviceId:rt1.id,port:3}};
+    const linkRtSw = {id:'c'+(state.nextId++), a:{deviceId:rt1.id,port:1}, b:{deviceId:sw2.id,port:3}};
+    const linkSwSv = {id:'c'+(state.nextId++), a:{deviceId:sw2.id,port:1}, b:{deviceId:sv1.id,port:0}};
+
+    if(key==='m1'){
+      state.cables.push(linkSwRt, linkRtSw, linkSwSv); // PC-スイッチ間が「ない」
+      showMissionNote('PC → サーバー 間で通信診断をしてみましょう。どこかの配線が1本足りません。見つけて、つないでみましょう。');
+    } else if(key==='m3'){
+      state.cables.push(linkPcSw, linkSwRt, linkRtSw); // スイッチ-サーバー間が「ない」
+      showMissionNote('PC → サーバー 間で通信診断をしてみましょう。どこかの配線が1本足りません。見つけて、つないでみましょう。');
+    }
+    setTimeout(()=>{ document.getElementById('srcSelect').value=pc1.id; document.getElementById('dstSelect').value=sv1.id; },0);
+
+    state.currentMission = key;
+    state.hintStage = 0;
+    updateHintUI();
+    updateDiagUIMode();
+    render();
+  }
+
+  function loadBuildMission(){
+    // お題2: 家庭内ネットワークを、ONUから自分で組み立てる課題。
+    // IPアドレスや「別ネットワーク」の概念は使わず、
+    // 「すべての機器がつながっているか」「ONUの相手は必ずルーターか」という
+    // 配線の構造だけで正解・不正解を判定する。
+    // 機器の配置はわざとバラバラにし、見た目の並びから正解の順番が分からないようにする。
+    const onu = newDevice('onu', 50, 260);
+    // 家庭用ルーターのLANポートは内部で1つのスイッチにまとめられており、
+    // すべてのLANポートは同じ1つのネットワークに属する。ここではLANが1つで
+    // 足りるため、WAN+LAN×1の2ポート構成にして見た目をシンプルにしている。
+    // (m1/m3のルーターは「ポートごとに別ネットワーク」の4ポートモデルのまま)
+    const rt1 = newDevice('router', 300, 40, 2);
+    const sw1 = newDevice('switch', 560, 320);
+    const pc1 = newDevice('pc', 770, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
+    const pc2 = newDevice('pc', 770, 420); pc2.ip='192.168.1.20'; pc2.mask='255.255.255.0'; pc2.gateway='192.168.1.1';
+    const ap1 = newDevice('ap', 300, 420);
+    state.devices.push(onu, rt1, sw1, pc1, pc2, ap1);
+    // ケーブルは1本もない状態からスタート
+
+    showMissionNote('ここにある機器をすべて使って、家庭内ネットワークを組み立てましょう。ONU（回線終端装置）からスタートし、ルーターの「WANポート」につないでください。そこから先、PC2台とアクセスポイントがインターネットにつながるように配線してください。ポート数が足りないときは、スイッチで増やせます。');
+
+    state.currentMission = 'm2';
+    state.hintStage = 0;
+    updateHintUI();
+    updateDiagUIMode();
+    render();
+  }
+
+  function updateDiagUIMode(){
+    const isBuild = state.currentMission==='m2';
+    document.getElementById('commFields').style.display = isBuild ? 'none' : '';
+    document.getElementById('buildFieldsNote').style.display = isBuild ? 'block' : 'none';
+    document.getElementById('diagBtn').textContent = isBuild ? 'ネットワークを診断する' : '診断する';
+  }
+
+  function showMissionNote(text){
+    let box = document.getElementById('missionNote');
+    if(!box){
+      box = document.createElement('div');
+      box.id='missionNote';
+      box.className='missionbox';
+      canvasWrap.parentNode.insertBefore(box, canvasWrap);
+    }
+    box.textContent = '📝 '+text;
+  }
+  function clearMissionNote(){
+    const box = document.getElementById('missionNote');
+    if(box) box.remove();
+  }
+
+  /* ---------- イベント登録 ---------- */
+  document.querySelectorAll('[data-add]').forEach(btn=>{
+    btn.addEventListener('click', ()=> addDevice(btn.dataset.add));
+  });
+  document.getElementById('cableModeBtn').addEventListener('click', ()=> setMode('cable'));
+  document.getElementById('selectModeBtn').addEventListener('click', ()=> setMode('select'));
+  document.getElementById('deleteModeBtn').addEventListener('click', ()=> setMode('delete'));
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    clearAll(); clearMissionNote();
+    document.getElementById('settingsPanel').innerHTML='<p class="hint">機器をクリックすると設定が表示されます</p>';
+    document.getElementById('diagResult').innerHTML='';
+    updateDiagUIMode();
+    render();
+  });
+  document.getElementById('diagBtn').addEventListener('click', ()=>{
+    if(state.currentMission==='m2'){ diagnoseBuild(); } else { diagnose(); }
+  });
+
+  loadBuildMission();
+})();
+</script>
+
+<script>
+/* ============================================================ */
+/* ① 送信・受信のしくみ */
+/* ============================================================ */
+(function(){
+  "use strict";
+  const dataInput = document.getElementById('encDataInput');
+  const sendLayerRows = document.querySelectorAll('#encLayerTableSend tbody tr');
+  const recvLayerRows = document.querySelectorAll('#encLayerTableRecv tbody tr');
+  const sendBinaryLabel = document.getElementById('encSendBinaryLabel');
+  const sendBinaryText = document.getElementById('encSendBinaryText');
+  const sendWaveform = document.getElementById('encSendWaveform');
+  const recvBinaryLabel = document.getElementById('encRecvBinaryLabel');
+  const recvBinaryText = document.getElementById('encRecvBinaryText');
+  const recvWaveform = document.getElementById('encRecvWaveform');
+
+  const MAX_BYTES = 6; // 波形・2進数表示は長くなりすぎないよう先頭数バイトのみ
+
+  function toBinaryInfo(str){
+    const bytes = Array.from(new TextEncoder().encode(str || ''));
+    const shown = bytes.slice(0, MAX_BYTES);
+    const byteStrs = shown.map(b => b.toString(2).padStart(8,'0'));
+    return {
+      bitsStr: byteStrs.join(''),
+      text: byteStrs.join(' ') + (bytes.length > MAX_BYTES ? ' …' : '')
+    };
+  }
+
+  function renderWaveform(bitsStr, waveformEl){
+    const bits = bitsStr.split('').map(Number);
+    if(bits.length === 0){ waveformEl.innerHTML=''; return; }
+    const w = 460, h = 40, hi = 8, lo = 32;
+    const stepW = w / bits.length;
+    let x = 0;
+    let d = `M0,${bits[0] ? hi : lo} `;
+    bits.forEach(b => {
+      const y = b ? hi : lo;
+      d += `L${x},${y} `;
+      x += stepW;
+      d += `L${x},${y} `;
+    });
+    waveformEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    waveformEl.innerHTML = `<path d="${d}" fill="none" stroke="#4a90e2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+
+  // layer1（ネットワークインタフェース層＝電気信号での通信）は波形のみ、
+  // layer2〜4（コンピュータ内部での処理）は2進数のみを表示する
+  function renderSignalView(data, layer, labelEl, textEl, waveformEl){
+    const { bitsStr, text } = toBinaryInfo(data);
+    if(layer === 1){
+      labelEl.textContent = '📡 電気信号として、この波形でネットワークを流れます…';
+      textEl.style.display = 'none';
+      waveformEl.style.display = '';
+      renderWaveform(bitsStr, waveformEl);
+    } else {
+      labelEl.textContent = '💡 コンピュータの中では、2進数（0と1の並び）として処理されています…';
+      textEl.style.display = '';
+      textEl.textContent = text;
+      waveformEl.style.display = 'none';
+      waveformEl.innerHTML = '';
+    }
+  }
+  const CHIP_INFO = {
+    tcp:   { main:'順番確認の番号', sub:'（TCP）', cls:'tcp' },
+    ip:    { main:'宛先IPアドレス', sub:'（IP）',  cls:'ip' },
+    frame: { main:'電気信号に変換', sub:'（イーサネット/Wi-Fi）', cls:'frame' }
+  };
+
+  function renderPacket(packetEl, data, chips){
+    packetEl.innerHTML = '';
+    chips.forEach(key => {
+      const info = CHIP_INFO[key];
+      const chip = document.createElement('div');
+      chip.className = 'enc-chip ' + info.cls;
+      const mainEl = document.createElement('div');
+      mainEl.className = 'enc-chip-main';
+      mainEl.textContent = info.main;
+      const subEl = document.createElement('div');
+      subEl.className = 'enc-chip-sub';
+      subEl.textContent = info.sub;
+      chip.appendChild(mainEl);
+      chip.appendChild(subEl);
+      packetEl.appendChild(chip);
+    });
+    const dataBox = document.createElement('div');
+    dataBox.className = 'enc-data';
+    dataBox.textContent = data;
+    packetEl.appendChild(dataBox);
+  }
+
+  function highlightLayer(rows, layer){
+    rows.forEach(tr => {
+      tr.classList.toggle('active-layer', Number(tr.dataset.layer) === layer);
+    });
+  }
+
+  // ---- 送信側：データに宛先や番号などの情報が1つずつ付け加えられていく ----
+  const SEND_STEPS = [
+    { layer:4, caption:'アプリケーション層で、送りたいデータが用意されました。', chips:[] },
+    { layer:3, caption:'トランスポート層（TCP）で、順番を確認するための番号を付けます。', chips:['tcp'] },
+    { layer:2, caption:'インターネット層（IP）で、どこに届けるかを示す「宛先IPアドレス」を付けます。', chips:['ip','tcp'] },
+    { layer:1, caption:'ネットワークインタフェース層で、電気信号（下の波形）に変換して、ネットワークへ送り出します。', chips:['frame','ip','tcp'] }
+  ];
+  const sendCaption = document.getElementById('encSendCaption');
+  const sendPacket = document.getElementById('encSendPacket');
+  const sendNextBtn = document.getElementById('encSendNextBtn');
+  const sendResetBtn = document.getElementById('encSendResetBtn');
+  let sendIdx = 0;
+
+  function renderSend(){
+    const step = SEND_STEPS[sendIdx];
+    const data = (dataInput.value || '').trim() || 'こんにちは';
+    sendCaption.textContent = step.caption;
+    highlightLayer(sendLayerRows, step.layer);
+    renderPacket(sendPacket, data, step.chips);
+    renderSignalView(data, step.layer, sendBinaryLabel, sendBinaryText, sendWaveform);
+    sendNextBtn.disabled = sendIdx >= SEND_STEPS.length - 1;
+  }
+  sendNextBtn.addEventListener('click', () => {
+    if(sendIdx < SEND_STEPS.length - 1){ sendIdx++; renderSend(); }
+  });
+  sendResetBtn.addEventListener('click', () => { sendIdx = 0; renderSend(); });
+
+  // ---- 受信側：届いたデータから情報が1つずつ外される ----
+  const RECV_STEPS = [
+    { layer:1, caption:'ネットワークインタフェース層で、電気信号を受け取り、もとのデータの形に戻します。', chips:['frame','ip','tcp'] },
+    { layer:2, caption:'インターネット層で、宛先IPアドレスを確認し、自分宛てのデータだとわかります。', chips:['ip','tcp'] },
+    { layer:3, caption:'トランスポート層で、付けられた番号を確認します。', chips:['tcp'] },
+    { layer:4, caption:'アプリケーション層に、もとのデータが届きました！', chips:[] }
+  ];
+  const recvCaption = document.getElementById('encRecvCaption');
+  const recvPacket = document.getElementById('encRecvPacket');
+  const recvNextBtn = document.getElementById('encRecvNextBtn');
+  const recvResetBtn = document.getElementById('encRecvResetBtn');
+  let recvIdx = 0;
+
+  function renderRecv(){
+    const step = RECV_STEPS[recvIdx];
+    const data = (dataInput.value || '').trim() || 'こんにちは';
+    recvCaption.textContent = step.caption;
+    highlightLayer(recvLayerRows, step.layer);
+    renderPacket(recvPacket, data, step.chips);
+    renderSignalView(data, step.layer, recvBinaryLabel, recvBinaryText, recvWaveform);
+    recvNextBtn.disabled = recvIdx >= RECV_STEPS.length - 1;
+  }
+  recvNextBtn.addEventListener('click', () => {
+    if(recvIdx < RECV_STEPS.length - 1){ recvIdx++; renderRecv(); }
+  });
+  recvResetBtn.addEventListener('click', () => { recvIdx = 0; renderRecv(); });
+
+  dataInput.addEventListener('input', () => { renderSend(); renderRecv(); });
+
+  renderSend();
+  renderRecv();
+})();
+
+/* ============================================================ */
+/* ③ ルーティング（基本） */
+/* ============================================================ */
+(function(){
+  "use strict";
+
+  const NODES = {
+    PCA: { x: 40,  y: 170, label: 'PC-A', sub:'送信者', type:'endpoint' },
+    R1:  { x: 230, y: 170, label: 'R1',   sub:'ルーター', type:'router' },
+    R2:  { x: 450, y: 60,  label: 'R2',   sub:'ルーター', type:'router' },
+    R3:  { x: 670, y: 170, label: 'R3',   sub:'ルーター', type:'router' },
+    R4:  { x: 450, y: 280, label: 'R4',   sub:'ルーター', type:'router' },
+    PCB: { x: 860, y: 170, label: 'PC-B', sub:'受信者', type:'endpoint' }
+  };
+  const EDGES = [
+    ['PCA','R1'], ['R1','R2'], ['R2','R3'], ['R1','R4'], ['R4','R3'], ['R3','PCB']
+  ];
+  const ROUTER_IDS = ['R1','R2','R3','R4'];
+  const DIAG_W = 900, DIAG_H = 340;
+
+  const down = new Set();
+  let session = 0;
+
+  const diagramFrame = document.querySelectorAll('.diagram-frame')[0];
+  const diagram = document.getElementById('rtDiagram');
+  const linkLayer = document.getElementById('rtLinkLayer');
+  const sendBtn = document.getElementById('rtSendBtn');
+  const resetBtn = document.getElementById('rtResetBtn');
+  const logArea = document.getElementById('rtLogArea');
+  const routeTableBody = document.querySelector('#rtRouteTable tbody');
+
+  function log(text){
+    const line = document.createElement('div');
+    line.textContent = text;
+    logArea.appendChild(line);
+    logArea.scrollTop = logArea.scrollHeight;
+  }
+
+  function updateDiagramScale(){
+    diagram.style.width = DIAG_W + 'px';
+    diagram.style.height = DIAG_H + 'px';
+    const w = diagramFrame.clientWidth || DIAG_W;
+    const s = Math.min(1, w / DIAG_W);
+    diagram.style.transform = `scale(${s})`;
+    diagram.style.left = Math.round((w - DIAG_W * s) / 2) + 'px';
+    diagramFrame.style.height = Math.round(DIAG_H * s) + 'px';
+  }
+  window.addEventListener('resize', updateDiagramScale);
+
+  function neighbors(id){
+    const result = [];
+    EDGES.forEach(([a,b]) => {
+      if(down.has(a) || down.has(b)) return;
+      if(a === id) result.push(b);
+      if(b === id) result.push(a);
+    });
+    return result;
+  }
+
+  function computeNextHopTable(){
+    const nextHop = {};
+    if(down.has('PCB')) return nextHop;
+
+    const dist = { PCB: 0 };
+    const prevTowardPCB = {};
+    const queue = ['PCB'];
+    while(queue.length){
+      const cur = queue.shift();
+      neighbors(cur).forEach(nb => {
+        if(dist[nb] === undefined){
+          dist[nb] = dist[cur] + 1;
+          prevTowardPCB[nb] = cur;
+          queue.push(nb);
+        }
+      });
+    }
+    Object.keys(NODES).forEach(id => {
+      if(id === 'PCB') { nextHop[id] = null; return; }
+      if(down.has(id)) { nextHop[id] = null; return; }
+      nextHop[id] = prevTowardPCB[id] || null;
+    });
+    return nextHop;
+  }
+
+  function renderDiagram(){
+    linkLayer.innerHTML = '';
+    EDGES.forEach(([a,b]) => {
+      const na = NODES[a], nb = NODES[b];
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', na.x); line.setAttribute('y1', na.y);
+      line.setAttribute('x2', nb.x); line.setAttribute('y2', nb.y);
+      line.setAttribute('class', 'link-line' + ((down.has(a) || down.has(b)) ? ' blocked' : ''));
+      line.dataset.a = a; line.dataset.b = b;
+      linkLayer.appendChild(line);
+    });
+
+    diagram.querySelectorAll('.node').forEach(n => n.remove());
+    Object.keys(NODES).forEach(id => {
+      const n = NODES[id];
+      const el = document.createElement('div');
+      el.className = 'node ' + (n.type === 'endpoint' ? 'endpoint' : 'router') + (down.has(id) ? ' down' : '');
+      el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+      el.dataset.id = id;
+      el.innerHTML = `<div class="n-icon">${n.type === 'endpoint' ? (id === 'PCA' ? '💻' : '🖥️') : (down.has(id) ? '⚠️' : '📡')}</div>
+                       <div>${n.label}</div>
+                       <div class="n-sub">${down.has(id) ? '故障中' : n.sub}</div>`;
+      if(n.type === 'router'){
+        el.addEventListener('click', () => toggleRouter(id));
+      }
+      diagram.appendChild(el);
+    });
+
+    updateDiagramScale();
+  }
+
+  function renderRouteTable(nextHop){
+    routeTableBody.innerHTML = '';
+    ROUTER_IDS.forEach(id => {
+      const tr = document.createElement('tr');
+      const isDown = down.has(id);
+      const nh = nextHop[id];
+      tr.innerHTML = `
+        <td>${id}</td>
+        <td>${isDown ? '<span class="rt-down">故障中</span>' : '稼働中'}</td>
+        <td>${isDown ? '—' : (nh ? nh : '<span class="rt-unreachable">経路なし</span>')}</td>`;
+      routeTableBody.appendChild(tr);
+    });
+  }
+
+  function highlightPath(path){
+    linkLayer.querySelectorAll('.link-line').forEach(l => l.classList.remove('active'));
+    for(let i = 0; i < path.length - 1; i++){
+      const a = path[i], b = path[i+1];
+      linkLayer.querySelectorAll('.link-line').forEach(l => {
+        if((l.dataset.a === a && l.dataset.b === b) || (l.dataset.a === b && l.dataset.b === a)){
+          l.classList.add('active');
+        }
+      });
+    }
+  }
+
+  function toggleRouter(id){
+    if(down.has(id)) down.delete(id); else down.add(id);
+    session++;
+    diagram.querySelectorAll('.packet-dot').forEach(d => d.remove());
+    log(down.has(id) ? `⚠️ ${id} を故障させました` : `🔧 ${id} を復旧させました`);
+    refresh();
+  }
+
+  function refresh(){
+    renderDiagram();
+    const nextHop = computeNextHopTable();
+    renderRouteTable(nextHop);
+    highlightPath([]);
+  }
+
+  function buildPath(){
+    const nextHop = computeNextHopTable();
+    const path = ['PCA'];
+    let current = 'PCA';
+    let safety = 0;
+    while(current !== 'PCB' && safety < 10){
+      safety++;
+      let next;
+      if(current === 'PCA'){
+        next = down.has('R1') ? null : 'R1';
+      } else {
+        next = nextHop[current];
+      }
+      if(!next || down.has(next)){ return { path, ok:false }; }
+      path.push(next);
+      current = next;
+    }
+    return { path, ok: current === 'PCB' };
+  }
+
+  function animatePacket(mySession, path, i){
+    if(mySession !== session) return;
+    if(i >= path.length - 1) return;
+    const from = NODES[path[i]], to = NODES[path[i+1]];
+
+    let dot = diagram.querySelector('.packet-dot');
+    if(!dot){
+      dot = document.createElement('div');
+      dot.className = 'packet-dot';
+      dot.textContent = '📦';
+      dot.style.left = from.x + 'px';
+      dot.style.top = from.y + 'px';
+      diagram.appendChild(dot);
+    }
+    log(`➡️ ${path[i]} → ${path[i+1]} へ転送`);
+
+    const dur = 700;
+    requestAnimationFrame(() => {
+      dot.style.transition = `left ${dur}ms linear, top ${dur}ms linear`;
+      dot.style.left = to.x + 'px';
+      dot.style.top = to.y + 'px';
+    });
+    setTimeout(() => {
+      if(mySession !== session) return;
+      animatePacket(mySession, path, i + 1);
+      if(i + 1 === path.length - 1){
+        setTimeout(() => {
+          if(mySession !== session) return;
+          dot.remove();
+          log(`✅ PC-B にパケットが届きました（合計 ${path.length - 1} ホップ）`);
+        }, dur + 100);
+      }
+    }, dur);
+  }
+
+  sendBtn.addEventListener('click', () => {
+    session++;
+    const mySession = session;
+    diagram.querySelectorAll('.packet-dot').forEach(d => d.remove());
+
+    const { path, ok } = buildPath();
+    if(!ok){
+      highlightPath(path);
+      log(`❌ 経路が見つかりません（${path[path.length-1]} で行き止まりです）`);
+      return;
+    }
+    highlightPath(path);
+    log(`📨 PC-A から PC-B への経路: ${path.join(' → ')}`);
+    animatePacket(mySession, path, 0);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if(down.size === 0) return;
+    down.clear();
+    session++;
+    diagram.querySelectorAll('.packet-dot').forEach(d => d.remove());
+    log('🔧 すべてのルーターを復旧させました');
+    refresh();
+  });
+
+  refresh();
+})();
+
+/* ============================================================ */
+/* ③（発展） 重み付きルーティング */
+/* ============================================================ */
+(function(){
+  "use strict";
+
+  const NODES2 = {
+    PCA: { x: 40,  y: 200, label: 'PC-A', sub:'送信者', type:'endpoint' },
+    R1:  { x: 200, y: 200, label: 'R1',   sub:'ルーター', type:'router' },
+    R2:  { x: 380, y: 110, label: 'R2',   sub:'ルーター', type:'router' },
+    R5:  { x: 380, y: 320, label: 'R5',   sub:'ルーター', type:'router' },
+    R3:  { x: 560, y: 60,  label: 'R3',   sub:'ルーター', type:'router' },
+    R4:  { x: 560, y: 210, label: 'R4',   sub:'ルーター', type:'router' },
+    R6:  { x: 740, y: 140, label: 'R6',   sub:'ルーター', type:'router' },
+    PCB: { x: 920, y: 200, label: 'PC-B', sub:'受信者', type:'endpoint' }
+  };
+  const EDGES2 = [
+    ['PCA','R1', 5],
+    ['R1','R2', 2],
+    ['R1','R5', 20],
+    ['R2','R3', 2],
+    ['R2','R4', 3],
+    ['R3','R6', 2],
+    ['R4','R6', 3],
+    ['R5','PCB', 5],
+    ['R6','PCB', 5]
+  ];
+  const ROUTER_IDS2 = ['R1','R2','R3','R4','R5','R6'];
+  const DIAG_W2 = 1000, DIAG_H2 = 380;
+
+  const down2 = new Set();
+  let session2 = 0;
+
+  const diagramFrame2 = document.querySelectorAll('.diagram-frame')[1];
+  const diagram2 = document.getElementById('rtDiagram2');
+  const linkLayer2 = document.getElementById('rtLinkLayer2');
+  const sendBtn2 = document.getElementById('rtSendBtn2');
+  const resetBtn2 = document.getElementById('rtResetBtn2');
+  const logArea2 = document.getElementById('rtLogArea2');
+  const routeTableBody2 = document.querySelector('#rtRouteTable2 tbody');
+
+  function log2(text){
+    const line = document.createElement('div');
+    line.textContent = text;
+    logArea2.appendChild(line);
+    logArea2.scrollTop = logArea2.scrollHeight;
+  }
+
+  function updateDiagramScale2(){
+    diagram2.style.width = DIAG_W2 + 'px';
+    diagram2.style.height = DIAG_H2 + 'px';
+    const w = diagramFrame2.clientWidth || DIAG_W2;
+    const s = Math.min(1, w / DIAG_W2);
+    diagram2.style.transform = `scale(${s})`;
+    diagram2.style.left = Math.round((w - DIAG_W2 * s) / 2) + 'px';
+    diagramFrame2.style.height = Math.round(DIAG_H2 * s) + 'px';
+  }
+  window.addEventListener('resize', updateDiagramScale2);
+
+  function edgesOf(id){
+    return EDGES2.filter(([a,b]) => (a === id || b === id) && !down2.has(a) && !down2.has(b));
+  }
+  function neighborsWeighted(id){
+    return edgesOf(id).map(([a,b,w]) => ({ id: a === id ? b : a, w }));
+  }
+
+  function computeShortest(){
+    const dist = {}; const prev = {}; const visited = new Set();
+    Object.keys(NODES2).forEach(id => { dist[id] = Infinity; });
+    dist.PCB = 0;
+    while(true){
+      let u = null, best = Infinity;
+      Object.keys(NODES2).forEach(id => {
+        if(!visited.has(id) && dist[id] < best){ best = dist[id]; u = id; }
+      });
+      if(u === null) break;
+      visited.add(u);
+      neighborsWeighted(u).forEach(({ id: v, w }) => {
+        if(down2.has(v)) return;
+        const nd = dist[u] + w;
+        if(nd < dist[v]){ dist[v] = nd; prev[v] = u; }
+      });
+    }
+    const nextHop = {};
+    Object.keys(NODES2).forEach(id => {
+      if(id === 'PCB'){ nextHop[id] = null; return; }
+      if(down2.has(id) || dist[id] === Infinity){ nextHop[id] = null; return; }
+      nextHop[id] = prev[id] || null;
+    });
+    return { dist, nextHop };
+  }
+
+  function computeHopPath(){
+    const dist = { PCB: 0 }; const prev = {};
+    const queue = ['PCB'];
+    while(queue.length){
+      const cur = queue.shift();
+      neighborsWeighted(cur).forEach(({ id: nb }) => {
+        if(down2.has(nb)) return;
+        if(dist[nb] === undefined){ dist[nb] = dist[cur] + 1; prev[nb] = cur; queue.push(nb); }
+      });
+    }
+    if(dist.PCA === undefined) return null;
+    const path = ['PCA']; let cur = 'PCA';
+    while(cur !== 'PCB'){ cur = prev[cur]; path.push(cur); }
+    return path;
+  }
+
+  function pathCost(path){
+    let total = 0;
+    for(let i = 0; i < path.length - 1; i++){
+      const e = EDGES2.find(([a,b]) => (a === path[i] && b === path[i+1]) || (b === path[i] && a === path[i+1]));
+      if(e) total += e[2];
+    }
+    return total;
+  }
+
+  function renderDiagram2(){
+    linkLayer2.setAttribute('width', DIAG_W2);
+    linkLayer2.setAttribute('height', DIAG_H2);
+    linkLayer2.innerHTML = '';
+    EDGES2.forEach(([a,b,w]) => {
+      const na = NODES2[a], nb = NODES2[b];
+      const blocked = down2.has(a) || down2.has(b);
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', na.x); line.setAttribute('y1', na.y);
+      line.setAttribute('x2', nb.x); line.setAttribute('y2', nb.y);
+      line.setAttribute('class', 'link-line' + (blocked ? ' blocked' : ''));
+      line.dataset.a = a; line.dataset.b = b;
+      linkLayer2.appendChild(line);
+
+      const mx = (na.x + nb.x) / 2, my = (na.y + nb.y) / 2;
+      const bg = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      bg.setAttribute('x', mx - 16); bg.setAttribute('y', my - 10);
+      bg.setAttribute('width', 32); bg.setAttribute('height', 16);
+      bg.setAttribute('rx', 4);
+      bg.setAttribute('class', 'link-weight-bg');
+      linkLayer2.appendChild(bg);
+
+      const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt.setAttribute('x', mx); txt.setAttribute('y', my + 3);
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('class', 'link-weight');
+      txt.textContent = w;
+      linkLayer2.appendChild(txt);
+    });
+
+    diagram2.querySelectorAll('.node').forEach(n => n.remove());
+    Object.keys(NODES2).forEach(id => {
+      const n = NODES2[id];
+      const el = document.createElement('div');
+      el.className = 'node ' + (n.type === 'endpoint' ? 'endpoint' : 'router') + (down2.has(id) ? ' down' : '');
+      el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+      el.dataset.id = id;
+      el.innerHTML = `<div class="n-icon">${n.type === 'endpoint' ? (id === 'PCA' ? '💻' : '🖥️') : (down2.has(id) ? '⚠️' : '📡')}</div>
+                       <div>${n.label}</div>
+                       <div class="n-sub">${down2.has(id) ? '故障中' : n.sub}</div>`;
+      if(n.type === 'router'){
+        el.addEventListener('click', () => toggleRouter2(id));
+      }
+      diagram2.appendChild(el);
+    });
+
+    updateDiagramScale2();
+  }
+
+  function renderRouteTable2(dist, nextHop){
+    routeTableBody2.innerHTML = '';
+    ROUTER_IDS2.forEach(id => {
+      const tr = document.createElement('tr');
+      const isDown = down2.has(id);
+      const nh = nextHop[id];
+      const d = dist[id];
+      tr.innerHTML = `
+        <td>${id}</td>
+        <td>${isDown ? '<span class="rt-down">故障中</span>' : '稼働中'}</td>
+        <td>${isDown ? '—' : (nh ? nh : '<span class="rt-unreachable">経路なし</span>')}</td>
+        <td>${isDown || d === Infinity ? '<span class="rt-unreachable">—</span>' : d + ' ms'}</td>`;
+      routeTableBody2.appendChild(tr);
+    });
+  }
+
+  function highlightPath2(path){
+    linkLayer2.querySelectorAll('.link-line').forEach(l => l.classList.remove('active'));
+    for(let i = 0; i < path.length - 1; i++){
+      const a = path[i], b = path[i+1];
+      linkLayer2.querySelectorAll('.link-line').forEach(l => {
+        if((l.dataset.a === a && l.dataset.b === b) || (l.dataset.a === b && l.dataset.b === a)){
+          l.classList.add('active');
+        }
+      });
+    }
+  }
+
+  function toggleRouter2(id){
+    if(down2.has(id)) down2.delete(id); else down2.add(id);
+    session2++;
+    diagram2.querySelectorAll('.packet-dot').forEach(d => d.remove());
+    log2(down2.has(id) ? `⚠️ ${id} を故障させました` : `🔧 ${id} を復旧させました`);
+    refresh2();
+  }
+
+  function refresh2(){
+    renderDiagram2();
+    const { dist, nextHop } = computeShortest();
+    renderRouteTable2(dist, nextHop);
+    highlightPath2([]);
+  }
+
+  function buildPath2(){
+    const { nextHop } = computeShortest();
+    const path = ['PCA'];
+    let current = 'PCA';
+    let safety = 0;
+    while(current !== 'PCB' && safety < 12){
+      safety++;
+      let next;
+      if(current === 'PCA'){
+        next = down2.has('R1') ? null : 'R1';
+      } else {
+        next = nextHop[current];
+      }
+      if(!next || down2.has(next)){ return { path, ok:false }; }
+      path.push(next);
+      current = next;
+    }
+    return { path, ok: current === 'PCB' };
+  }
+
+  function animatePacket2(mySession, path, i){
+    if(mySession !== session2) return;
+    if(i >= path.length - 1) return;
+    const from = NODES2[path[i]], to = NODES2[path[i+1]];
+
+    let dot = diagram2.querySelector('.packet-dot');
+    if(!dot){
+      dot = document.createElement('div');
+      dot.className = 'packet-dot';
+      dot.textContent = '📦';
+      dot.style.left = from.x + 'px';
+      dot.style.top = from.y + 'px';
+      diagram2.appendChild(dot);
+    }
+    log2(`➡️ ${path[i]} → ${path[i+1]} へ転送`);
+
+    const dur = 700;
+    requestAnimationFrame(() => {
+      dot.style.transition = `left ${dur}ms linear, top ${dur}ms linear`;
+      dot.style.left = to.x + 'px';
+      dot.style.top = to.y + 'px';
+    });
+    setTimeout(() => {
+      if(mySession !== session2) return;
+      animatePacket2(mySession, path, i + 1);
+      if(i + 1 === path.length - 1){
+        setTimeout(() => {
+          if(mySession !== session2) return;
+          dot.remove();
+          log2(`✅ PC-B にパケットが届きました（${path.length - 1} ホップ、合計 ${pathCost(path)} ms）`);
+        }, dur + 100);
+      }
+    }, dur);
+  }
+
+  sendBtn2.addEventListener('click', () => {
+    session2++;
+    const mySession = session2;
+    diagram2.querySelectorAll('.packet-dot').forEach(d => d.remove());
+
+    const { path, ok } = buildPath2();
+    if(!ok){
+      highlightPath2(path);
+      log2(`❌ 経路が見つかりません（${path[path.length-1]} で行き止まりです）`);
+      return;
+    }
+    highlightPath2(path);
+    log2(`📨 最も速い経路: ${path.join(' → ')}（${path.length - 1} ホップ、合計 ${pathCost(path)} ms）`);
+
+    const hopPath = computeHopPath();
+    if(hopPath && hopPath.join('>') !== path.join('>')){
+      log2(`🔎 参考：ホップ数だけなら ${hopPath.join(' → ')}（${hopPath.length - 1} ホップ）ですが、合計 ${pathCost(hopPath)} ms かかり、こちらの方が遅くなります`);
+    }
+    animatePacket2(mySession, path, 0);
+  });
+
+  resetBtn2.addEventListener('click', () => {
+    if(down2.size === 0) return;
+    down2.clear();
+    session2++;
+    diagram2.querySelectorAll('.packet-dot').forEach(d => d.remove());
+    log2('🔧 すべてのルーターを復旧させました');
+    refresh2();
+  });
+
+  const startAdvancedBtn = document.getElementById('rtStartAdvancedBtn');
+  const advancedContent = document.getElementById('rtAdvancedContent');
+  startAdvancedBtn.addEventListener('click', () => {
+    advancedContent.style.display = 'block';
+    startAdvancedBtn.style.display = 'none';
+    updateDiagramScale2();
+    advancedContent.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  refresh2();
+})();
+
+/* ============================================================ */
+/* ② パケット分割・並べ替え・再送 */
+/* ============================================================ */
+(function(){
+  "use strict";
+
+  const msgInput = document.getElementById('pkMsgInput');
+  const packetSizeSel = document.getElementById('pkPacketSize');
+  const srcInput = document.getElementById('pkSrcInput');
+  const dstInput = document.getElementById('pkDstInput');
+  const lossToggle = document.getElementById('pkLossToggle');
+  const buildBtn = document.getElementById('pkBuildBtn');
+  const sendBtn = document.getElementById('pkSendBtn');
+  const track = document.getElementById('pkTrack');
+  const logArea = document.getElementById('pkLogArea');
+  const packetsArea = document.getElementById('pkPacketsArea');
+  const trayArea = document.getElementById('pkTrayArea');
+  const reassembleBtn = document.getElementById('pkReassembleBtn');
+  const resultBox = document.getElementById('pkResultBox');
+  const srcLabel = document.getElementById('pkSrcLabel');
+  const dstLabel = document.getElementById('pkDstLabel');
+
+  function updateNodeLabels(){
+    srcLabel.textContent = (srcInput.value || '').trim() || 'PC-A';
+    dstLabel.textContent = (dstInput.value || '').trim() || 'PC-B';
+  }
+
+  let session = 0;
+  let arrived = [];
+  let builtPackets = [];
+
+  function log(text){
+    const line = document.createElement('div');
+    line.textContent = text;
+    logArea.appendChild(line);
+    logArea.scrollTop = logArea.scrollHeight;
+  }
+
+  function clearLog(){
+    logArea.innerHTML = '';
+  }
+
+  function splitMessage(msg, size){
+    const chars = Array.from(msg);
+    const chunks = [];
+    for(let i = 0; i < chars.length; i += size){
+      chunks.push(chars.slice(i, i + size).join(''));
+    }
+    return chunks.length ? chunks : [''];
+  }
+
+  function launchPacket(mySession, seq, total, data, isRetransmit){
+    if(mySession !== session) return;
+    const trackW = track.clientWidth || 400;
+    const packetW = 78;
+    const numLanes = Math.max(1, Math.min(4, total));
+    const laneH = 50;
+    const lane = (seq - 1) % numLanes;
+
+    const el = document.createElement('div');
+    el.className = 'packet' + (isRetransmit ? ' retrans' : '');
+    el.innerHTML = `Seq ${seq}/${total}<br>${data || '（空）'}`;
+    el.style.top = (10 + lane * laneH) + 'px';
+    el.style.left = '0px';
+    track.appendChild(el);
+
+    const willLose = lossToggle.checked && !isRetransmit && Math.random() < 0.3;
+
+    if(willLose){
+      const dur = 900 + Math.random() * 700;
+      el.style.transition = `left ${dur}ms linear`;
+      requestAnimationFrame(() => { el.style.left = Math.round(trackW * 0.5) + 'px'; });
+      setTimeout(() => {
+        if(mySession !== session) return;
+        el.classList.add('lost');
+        log(`❌ パケット #${seq} がロストしました`);
+        setTimeout(() => {
+          if(mySession !== session) return;
+          el.remove();
+          log(`🔁 パケット #${seq} を再送します`);
+          setTimeout(() => launchPacket(mySession, seq, total, data, true), 300);
+        }, 350);
+      }, dur);
+    } else {
+      const dur = 1400 + Math.random() * 2200;
+      el.style.transition = `left ${dur}ms linear`;
+      requestAnimationFrame(() => { el.style.left = (trackW - packetW) + 'px'; });
+      setTimeout(() => {
+        if(mySession !== session) return;
+        el.remove();
+        arrivePacket(seq, total, data);
+      }, dur);
+    }
+  }
+
+  function arrivePacket(seq, total, data){
+    arrived.push({ seq, data });
+    log(`✅ パケット #${seq} が届きました`);
+
+    if(trayArea.dataset.empty === '1'){
+      trayArea.innerHTML = '';
+      trayArea.dataset.empty = '0';
+    }
+    const chip = document.createElement('div');
+    chip.className = 'tray-chip';
+    chip.textContent = `#${seq} 「${data}」`;
+    trayArea.appendChild(chip);
+
+    if(arrived.length >= total){
+      log(`📬 全${total}パケットの受信が完了しました`);
+      reassembleBtn.disabled = false;
+    }
+  }
+
+  function renderPacketCards(packets){
+    packetsArea.innerHTML = '';
+    packets.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'packet-card';
+      card.innerHTML = `
+        <div class="pc-head">パケット #${p.seq}</div>
+        <table>
+          <tr><td class="pc-label">宛先</td><td class="pc-data">${p.dst}</td></tr>
+          <tr><td class="pc-label">送信元</td><td class="pc-data">${p.src}</td></tr>
+          <tr><td class="pc-label">シーケンス番号</td><td class="pc-data">${p.seq} / ${p.total}</td></tr>
+          <tr><td class="pc-label">データ</td><td class="pc-data">${p.data || '（空）'}</td></tr>
+        </table>`;
+      packetsArea.appendChild(card);
+    });
+  }
+
+  function resetSendState(){
+    track.querySelectorAll('.packet').forEach(p => p.remove());
+    trayArea.innerHTML = '<span style="color:#999; font-size:14px;">まだパケットが届いていません</span>';
+    trayArea.dataset.empty = '1';
+    reassembleBtn.disabled = true;
+    resultBox.style.display = 'none';
+    resultBox.textContent = '';
+    clearLog();
+  }
+
+  function invalidateBuild(){
+    if(builtPackets.length === 0) return;
+    builtPackets = [];
+    packetsArea.innerHTML = '<span style="color:#999; font-size:14px;">まだパケットが作成されていません</span>';
+    sendBtn.disabled = true;
+    resetSendState();
+  }
+
+  buildBtn.addEventListener('click', () => {
+    const msg = (msgInput.value || '').trim() || 'サンプルメッセージ';
+    const size = Number(packetSizeSel.value);
+    const src = (srcInput.value || '').trim() || 'PC-A';
+    const dst = (dstInput.value || '').trim() || 'PC-B';
+    const chunks = splitMessage(msg, size);
+    const total = chunks.length;
+
+    builtPackets = chunks.map((data, i) => ({ seq: i + 1, total, data, src, dst }));
+    renderPacketCards(builtPackets);
+    sendBtn.disabled = false;
+    resetSendState();
+    log(`📦 メッセージ「${msg}」から ${total} 個のパケットを作成しました`);
+  });
+
+  sendBtn.addEventListener('click', () => {
+    if(builtPackets.length === 0) return;
+    session++;
+    const mySession = session;
+    resetSendState();
+    arrived = [];
+
+    const total = builtPackets[0].total;
+    log(`📤 作成した ${total} 個のパケットを送信します`);
+
+    builtPackets.forEach((p, i) => {
+      setTimeout(() => launchPacket(mySession, p.seq, p.total, p.data, false), i * 180);
+    });
+  });
+
+  [msgInput, packetSizeSel, srcInput, dstInput].forEach(el => {
+    el.addEventListener('input', invalidateBuild);
+    el.addEventListener('change', invalidateBuild);
+  });
+  [srcInput, dstInput].forEach(el => {
+    el.addEventListener('input', updateNodeLabels);
+    el.addEventListener('change', updateNodeLabels);
+  });
+  updateNodeLabels();
+
+  reassembleBtn.addEventListener('click', () => {
+    const sorted = [...arrived].sort((a, b) => a.seq - b.seq);
+    trayArea.innerHTML = '';
+    sorted.forEach(p => {
+      const chip = document.createElement('div');
+      chip.className = 'tray-chip sorted';
+      chip.textContent = `#${p.seq} 「${p.data}」`;
+      trayArea.appendChild(chip);
+    });
+    const message = sorted.map(p => p.data).join('');
+    resultBox.textContent = `🎉 復元されたメッセージ： ${message}`;
+    resultBox.style.display = 'block';
+    log('🔀 シーケンス番号順に並べ替えて、元のメッセージを復元しました');
+  });
+
+  resetSendState();
+  log('「①パケットを作成する」から始めましょう。');
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 状態 ---------- */
+  const state = {
+    devices: [],   // {id,type,x,y,ip,mask,gateway, ports:[{ip,mask}] (routerのみ,4つ)}
+    cables: [],    // {id, a:{deviceId,port}, b:{deviceId,port}}  port:null(pc/server/switch) or 0-3(router)
+    mode: 'select',
+    pendingPort: null,
+    nextId: 1,
+    selected: null, // {deviceId, port}
+  };
+
+  // IPアドレスはまっさらな状態からの自由入力だと難易度が高いため、プルダウンから選ばせる
+  const IP_OPTIONS = ['',
+    '192.168.1.1','192.168.1.2','192.168.1.10','192.168.1.20','192.168.1.99',
+    '192.168.2.1','192.168.2.2','192.168.2.10','192.168.2.20','192.168.2.99',
+    '192.168.3.1','192.168.3.2','192.168.3.10','192.168.3.20','192.168.3.99'
+  ];
+  function optionsHtml(list, selected){
+    return list.map(v=>`<option value="${v}" ${v===selected?'selected':''}>${v===''?'（未設定）':v}</option>`).join('');
+  }
+
+  const CANVAS_W = 900, CANVAS_H = 560;
+  const SIZE = {pc:{w:100,h:80}, server:{w:100,h:80}, switch:{w:100,h:80}, router:{w:100,h:80}, onu:{w:100,h:80}, ap:{w:100,h:80}};
+  const ICONS = {pc:'🖥️', server:'🗄️', switch:'🔀', router:'📡', onu:'🌐', ap:'📶'};
+  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
+  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチ・ルーターは複数ポートを持つ
+  const PORTS_COUNT = {pc:1, server:1, switch:4, router:4, onu:1, ap:1};
+  function portOffsets(type, sz){
+    if(PORTS_COUNT[type]===4){
+      return [ [sz.w/2, -4], [sz.w+4, sz.h/2], [sz.w/2, sz.h+4], [-4, sz.h/2] ]; // 上/右/下/左
+    }
+    // 下辺中央の1ポートのみ。機器名・IPはブロック内に収まるため、すぐ下でよい
+    return [ [sz.w/2, sz.h+4] ];
+  }
+
+  const canvas = document.getElementById('s3_canvas');
+  const svg = document.getElementById('s3_cableLayer');
+  const canvasWrap = document.getElementById('s3_canvasWrap');
+
+  /* ---------- ユーティリティ: IP計算 ---------- */
+  function ipValid(ip){
+    if(typeof ip!=='string') return false;
+    const m = ip.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if(!m) return false;
+    return m.slice(1,5).every(o=>Number(o)>=0 && Number(o)<=255);
+  }
+  function ipToInt(ip){
+    const p = ip.trim().split('.').map(Number);
+    return ((p[0]<<24) | (p[1]<<16) | (p[2]<<8) | p[3]) >>> 0;
+  }
+  function networkId(ip, mask){
+    if(!ipValid(ip) || !ipValid(mask)) return null;
+    return (ipToInt(ip) & ipToInt(mask)) >>> 0;
+  }
+  function intToDotted(n){
+    return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
+  }
+
+  /* ---------- 機器の生成 ---------- */
+  function newDevice(type, x, y){
+    const d = {id:'d'+(state.nextId++), type, x, y};
+    if(type==='pc' || type==='server'){
+      d.ip=''; d.mask='255.255.255.0'; d.gateway='';
+    } else if(type==='router'){
+      d.ports = [0,1,2,3].map(()=>({ip:'',mask:'255.255.255.0'}));
+    }
+    return d;
+  }
+  function addDevice(type){
+    const x = 40 + Math.random()*500;
+    const y = 40 + Math.random()*380;
+    const d = newDevice(type, x, y);
+    state.devices.push(d);
+    render();
+  }
+
+  /* ---------- ポート座標 ---------- */
+  function portPoint(device, port){
+    const sz = SIZE[device.type];
+    const offs = portOffsets(device.type, sz);
+    const idx = (port===null || port===undefined) ? 0 : port;
+    const o = offs[idx] || offs[0];
+    return {x: device.x + o[0], y: device.y + o[1]};
+  }
+
+  function nodeKey(deviceId, port){
+    const dev = state.devices.find(d=>d.id===deviceId);
+    if(!dev) return deviceId;
+    if(dev.type==='router') return deviceId+':'+port;
+    return deviceId; // pc/server/switch/onu/ap はデバイス全体で1ノード
+  }
+
+  /* ---------- レンダリング ---------- */
+  function render(){
+    canvas.innerHTML = '';
+    state.devices.forEach(d=>{
+      const el = document.createElement('div');
+      el.className = 'device '+d.type;
+      el.style.left = d.x+'px';
+      el.style.top = d.y+'px';
+      el.dataset.id = d.id;
+
+      const icon = document.createElement('div');
+      icon.className='icon';
+      el.appendChild(icon);
+
+      // 機器名はブロック内の上部、IPアドレス（PC/サーバーのみ）はブロック内の下部に表示
+      const glyph = document.createElement('div');
+      glyph.className='icon-glyph';
+      glyph.textContent = ICONS[d.type];
+      icon.appendChild(glyph);
+
+      const labelIn = document.createElement('div');
+      labelIn.className='label-in';
+      labelIn.textContent = LABELS[d.type];
+      if(LABELS[d.type].length >= 6){ labelIn.style.fontSize='9.5px'; } // 長い機器名（アクセスポイント等）はブロック幅に収まるよう縮小
+      icon.appendChild(labelIn);
+
+      if(d.type==='pc' || d.type==='server'){
+        const ipl = document.createElement('div');
+        ipl.className='ipline-in';
+        ipl.textContent = d.ip ? d.ip : '未設定';
+        icon.appendChild(ipl);
+      }
+
+      canvas.appendChild(el);
+      makeDraggable(el, d);
+
+      el.addEventListener('click', (e)=>{
+        if(e.target.closest('.port-dot')) return;
+        if(el.dataset.dragged==='1'){ el.dataset.dragged='0'; return; }
+        // ケーブル接続モード中でも、本体クリックは常に設定確認として扱う(接続はポートの丸で行う)
+        onDeviceBodyClick(d);
+      });
+
+      const portCount = PORTS_COUNT[d.type] || 1;
+      for(let pi=0; pi<portCount; pi++){
+        const pt = portPoint(d, pi);
+        const dot = document.createElement('div');
+        dot.className='port-dot';
+        dot.style.left = (pt.x - d.x - 8.5)+'px';
+        dot.style.top = (pt.y - d.y - 8.5)+'px';
+        if(d.type==='router'){
+          const plabel = document.createElement('span');
+          plabel.className='plabel';
+          plabel.textContent = 'P'+(pi+1)+': '+(d.ports[pi].ip || '未設定');
+          dot.appendChild(plabel);
+          dot.title = 'ポート'+(pi+1)+': '+(d.ports[pi].ip || '未設定');
+        } else if(d.type==='pc' || d.type==='server'){
+          dot.title = 'ポート: '+(d.ip || '未設定');
+        } else {
+          dot.title = 'ポート'+(pi+1)+'（スイッチは全ポートが同じネットワークになります）';
+        }
+        if(state.pendingPort && state.pendingPort.deviceId===d.id && state.pendingPort.port===pi){
+          dot.classList.add('pending');
+        }
+        dot.addEventListener('click',(e)=>{
+          e.stopPropagation();
+          if(state.mode==='cable'){
+            onPortClick(d.id, pi);
+          } else if(state.mode==='delete'){
+            if(confirm('「'+LABELS[d.type]+'」を削除します。よろしいですか？\n（接続されているケーブルも削除されます）')){
+              state.devices = state.devices.filter(x=>x.id!==d.id);
+              state.cables = state.cables.filter(c=>c.a.deviceId!==d.id && c.b.deviceId!==d.id);
+              render();
+            }
+          } else {
+            state.selected = (d.type==='router') ? {deviceId:d.id, port:pi} : {deviceId:d.id, port:null};
+            showSettings();
+          }
+        });
+        el.appendChild(dot);
+      }
+    });
+    drawCables();
+    refreshSelectOptions();
+    highlightMode();
+  }
+
+  function drawCables(){
+    svg.innerHTML='';
+    state.cables.forEach(c=>{
+      const devA = state.devices.find(x=>x.id===c.a.deviceId);
+      const devB = state.devices.find(x=>x.id===c.b.deviceId);
+      if(!devA||!devB) return;
+      const pa = portPoint(devA, c.a.port);
+      const pb = portPoint(devB, c.b.port);
+
+      // クリック判定を広くするための透明な太い線（見た目には出ないが、ここをクリックすれば削除できる）
+      const hit = document.createElementNS('http://www.w3.org/2000/svg','line');
+      hit.setAttribute('x1',pa.x); hit.setAttribute('y1',pa.y);
+      hit.setAttribute('x2',pb.x); hit.setAttribute('y2',pb.y);
+      hit.classList.add('hit-area');
+      hit.addEventListener('click', ()=>{
+        if(state.mode==='delete'){
+          if(confirm('このケーブルを削除します。よろしいですか？')){
+            state.cables = state.cables.filter(x=>x.id!==c.id);
+            render();
+          }
+        }
+      });
+      svg.appendChild(hit);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',pa.x); line.setAttribute('y1',pa.y);
+      line.setAttribute('x2',pb.x); line.setAttribute('y2',pb.y);
+      line.classList.add('deletehint');
+      line.style.pointerEvents='none';
+      svg.appendChild(line);
+    });
+  }
+
+  /* ---------- ドラッグ ---------- */
+  function makeDraggable(el, device){
+    let startX, startY, origX, origY, moved=false;
+    el.addEventListener('pointerdown',(e)=>{
+      if(e.target.classList.contains('port-dot')) return;
+      el.setPointerCapture(e.pointerId);
+      startX=e.clientX; startY=e.clientY; origX=device.x; origY=device.y; moved=false;
+      el.dataset.dragged='0';
+      function onMove(ev){
+        const dx=ev.clientX-startX, dy=ev.clientY-startY;
+        if(Math.abs(dx)>3||Math.abs(dy)>3) moved=true;
+        if(moved){
+          device.x = Math.max(0, Math.min(CANVAS_W-104, origX+dx));
+          device.y = Math.max(0, Math.min(CANVAS_H-90, origY+dy));
+          el.style.left = device.x+'px';
+          el.style.top = device.y+'px';
+          repositionPortDots(el, device);
+          drawCables();
+          el.dataset.dragged='1';
+        }
+      }
+      function onUp(ev){
+        el.releasePointerCapture(e.pointerId);
+        el.removeEventListener('pointermove',onMove);
+        el.removeEventListener('pointerup',onUp);
+      }
+      el.addEventListener('pointermove',onMove);
+      el.addEventListener('pointerup',onUp);
+    });
+  }
+  function repositionPortDots(el, device){
+    const dots = el.querySelectorAll('.port-dot');
+    dots.forEach((dot,pi)=>{
+      const pt = portPoint(device, pi);
+      dot.style.left = (pt.x - device.x - 8.5)+'px';
+      dot.style.top = (pt.y - device.y - 8.5)+'px';
+    });
+  }
+
+  /* ---------- モード切替 ---------- */
+  function setMode(m){
+    state.mode = m;
+    state.pendingPort = null;
+    highlightMode();
+    render();
+  }
+  function highlightMode(){
+    document.getElementById('s3_cableModeBtn').classList.toggle('active', state.mode==='cable');
+    document.getElementById('s3_selectModeBtn').classList.toggle('active', state.mode==='select');
+    document.getElementById('s3_deleteModeBtn').classList.toggle('active', state.mode==='delete');
+    const modeLabels = {
+      cable:'🔌 現在のモード：ケーブル接続モード',
+      select:'🖱 現在のモード：選択/設定モード',
+      delete:'🗑 現在のモード：削除モード（クリックで削除）'
+    };
+    const indicator = document.getElementById('s3_modeIndicator');
+    if(indicator){
+      indicator.textContent = modeLabels[state.mode] || '';
+      indicator.className = 'mode-indicator mode-'+state.mode;
+    }
+    const wrap = document.getElementById('s3_canvasWrap');
+    if(wrap){
+      wrap.classList.toggle('mode-delete', state.mode==='delete');
+    }
+  }
+
+  function onDeviceBodyClick(d){
+    if(state.mode==='delete'){
+      if(confirm('「'+LABELS[d.type]+'」を削除します。よろしいですか？\n（接続されているケーブルも削除されます）')){
+        state.devices = state.devices.filter(x=>x.id!==d.id);
+        state.cables = state.cables.filter(c=>c.a.deviceId!==d.id && c.b.deviceId!==d.id);
+        render();
+      }
+    } else {
+      // 選択モードでもケーブル接続モードでも、本体クリックは設定確認として扱う
+      state.selected = {deviceId:d.id, port:null};
+      showSettings();
+    }
+  }
+
+  function onPortClick(deviceId, port){
+    if(state.mode==='cable'){
+      if(!state.pendingPort){
+        state.pendingPort = {deviceId, port};
+        render();
+      } else {
+        if(state.pendingPort.deviceId===deviceId && state.pendingPort.port===port){
+          state.pendingPort = null; render(); return;
+        }
+        state.cables.push({id:'c'+(state.nextId++), a:state.pendingPort, b:{deviceId,port}});
+        state.pendingPort = null;
+        render();
+      }
+    } else if(state.mode==='select'){
+      state.selected = {deviceId, port};
+      showSettings();
+    }
+  }
+
+  /* ---------- 設定パネル ---------- */
+  function showSettings(){
+    const panel = document.getElementById('s3_settingsPanel');
+    if(!state.selected){ panel.innerHTML = '<p class="hint">機器をクリックすると設定が表示されます</p>'; return; }
+    const dev = state.devices.find(d=>d.id===state.selected.deviceId);
+    if(!dev){ state.selected=null; panel.innerHTML=''; return; }
+
+    if(dev.type==='switch'){
+      panel.innerHTML = '<div class="devtitle">🔀 スイッチ</div><p class="hint">スイッチには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
+      return;
+    }
+
+    if(dev.type==='onu'){
+      panel.innerHTML = '<div class="devtitle">🌐 ONU（回線終端装置）</div><p class="hint">ONUには設定項目がありません。回線事業者から届く光回線の信号を、家庭内の機器が使える形に変換する機器で、通常はこのすぐ後ろに必ずルーターをつなぎます。</p>';
+      return;
+    }
+
+    if(dev.type==='ap'){
+      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチやルーターとつなぎます。</p>';
+      return;
+    }
+
+    if(dev.type==='router'){
+      const pi = state.selected.port!==null ? state.selected.port : 0;
+      const port = dev.ports[pi];
+      panel.innerHTML = `
+        <div class="devtitle">📡 ルーター — ポート ${pi+1}</div>
+        <div class="field"><label>IPアドレス</label><select id="s3_cfgIp">${optionsHtml(IP_OPTIONS, port.ip)}</select></div>
+        <div class="field"><label>サブネットマスク</label><input type="text" id="s3_cfgMask" value="${port.mask}">
+          <div class="maskquick">
+            <button data-m="255.255.255.0">/24</button>
+            <button data-m="255.255.0.0">/16</button>
+            <button data-m="255.0.0.0">/8</button>
+          </div>
+        </div>
+        <p class="hint">ほかの3つのポートは、機器のまわりの他の丸（P1〜P4）をクリックすると編集できます。</p>
+      `;
+      panel.querySelector('#s3_cfgIp').addEventListener('change', e=>{ port.ip = e.target.value; render(); });
+      panel.querySelector('#s3_cfgMask').addEventListener('input', e=>{ port.mask = e.target.value; render(); });
+      panel.querySelectorAll('.maskquick button').forEach(b=>{
+        b.addEventListener('click', ()=>{ port.mask=b.dataset.m; showSettings(); render(); });
+      });
+      return;
+    }
+
+    // pc / server
+    panel.innerHTML = `
+      <div class="devtitle">${dev.type==='pc'?'🖥️ PC':'🗄️ サーバー'}</div>
+      <div class="field"><label>IPアドレス</label><select id="s3_cfgIp">${optionsHtml(IP_OPTIONS, dev.ip)}</select></div>
+      <div class="field"><label>サブネットマスク</label><input type="text" id="s3_cfgMask" value="${dev.mask}">
+        <div class="maskquick">
+          <button data-m="255.255.255.0">/24</button>
+          <button data-m="255.255.0.0">/16</button>
+          <button data-m="255.0.0.0">/8</button>
+        </div>
+      </div>
+      <div class="field"><label>デフォルトゲートウェイ</label><select id="s3_cfgGw">${optionsHtml(IP_OPTIONS, dev.gateway)}</select></div>
+    `;
+    panel.querySelector('#s3_cfgIp').addEventListener('change', e=>{ dev.ip = e.target.value; render(); });
+    panel.querySelector('#s3_cfgMask').addEventListener('input', e=>{ dev.mask = e.target.value; render(); });
+    panel.querySelector('#s3_cfgGw').addEventListener('change', e=>{ dev.gateway = e.target.value; render(); });
+    panel.querySelectorAll('.maskquick button').forEach(b=>{
+      b.addEventListener('click', ()=>{ dev.mask=b.dataset.m; showSettings(); render(); });
+    });
+  }
+
+  /* ---------- 送受信元セレクト ---------- */
+  function refreshSelectOptions(){
+    const endpoints = state.devices.filter(d=>d.type==='pc'||d.type==='server');
+    [['s3_srcSelect'],['s3_dstSelect']].forEach(([id])=>{
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">選択してください</option>' +
+        endpoints.map(d=>`<option value="${d.id}">${LABELS[d.type]} (${d.ip||'IP未設定'})</option>`).join('');
+      if(endpoints.some(d=>d.id===prev)) sel.value = prev;
+    });
+  }
+
+  /* ---------- セグメント計算 (Union-Find) ---------- */
+  function computeSegments(){
+    const parent = {};
+    function find(x){ if(parent[x]===undefined) parent[x]=x; while(parent[x]!==x){ parent[x]=parent[parent[x]]; x=parent[x]; } return x; }
+    function union(a,b){ const ra=find(a), rb=find(b); if(ra!==rb) parent[ra]=rb; }
+
+    // すべてのノードを登録
+    state.devices.forEach(d=>{
+      if(d.type==='router'){
+        [0,1,2,3].forEach(pi=> find(nodeKey(d.id,pi)) );
+      } else {
+        find(nodeKey(d.id,null));
+      }
+    });
+    state.cables.forEach(c=>{
+      union(nodeKey(c.a.deviceId,c.a.port), nodeKey(c.b.deviceId,c.b.port));
+    });
+    return { find };
+  }
+
+  /* ---------- ルーターグラフ（セグメント間の到達性） ---------- */
+  function routerGraph(find){
+    // segmentId -> Set(routerDeviceId)
+    const segRouters = {};
+    state.devices.filter(d=>d.type==='router').forEach(r=>{
+      [0,1,2,3].forEach(pi=>{
+        const seg = find(nodeKey(r.id,pi));
+        if(!segRouters[seg]) segRouters[seg]=new Set();
+        segRouters[seg].add(r.id+':'+pi);
+      });
+    });
+    return segRouters;
+  }
+
+  function segmentsReachable(find, startSeg){
+    // startSeg から、ルーターを何台でも経由して到達できるセグメント集合を返す(BFS)
+    const visited = new Set([startSeg]);
+    const queue=[startSeg];
+    while(queue.length){
+      const seg = queue.shift();
+      // このセグメントに顔を出しているルーターのポートを探す
+      state.devices.filter(d=>d.type==='router').forEach(r=>{
+        const myPorts = [0,1,2,3].filter(pi=> find(nodeKey(r.id,pi))===seg );
+        if(myPorts.length===0) return;
+        // このルーターの他のポートのセグメントへ進める
+        [0,1,2,3].forEach(pi=>{
+          const otherSeg = find(nodeKey(r.id,pi));
+          if(!visited.has(otherSeg)){ visited.add(otherSeg); queue.push(otherSeg); }
+        });
+      });
+    }
+    return visited;
+  }
+
+  /* ---------- 診断ロジック ---------- */
+  function diagnose(){
+    const resultBox = document.getElementById('s3_diagResult');
+    const srcId = document.getElementById('s3_srcSelect').value;
+    const dstId = document.getElementById('s3_dstSelect').value;
+    if(!srcId || !dstId || srcId===dstId){
+      resultBox.innerHTML = '<div class="verdict ng">送信元と宛先を選んでください</div>';
+      return;
+    }
+    const src = state.devices.find(d=>d.id===srcId);
+    const dst = state.devices.find(d=>d.id===dstId);
+    const steps = [];
+    const ok = (label, detail)=> steps.push({label, detail, status:'ok'});
+    const ng = (label, detail)=> steps.push({label, detail, status:'ng'});
+
+    function finish(success){
+      renderSteps(steps, success);
+    }
+
+    // 1) IP形式チェック
+    if(!ipValid(src.ip)){ ng('送信元のIPアドレス', `「${src.ip||'(未入力)'}」は正しいIPアドレスの形式ではありません`); return finish(false); }
+    if(!ipValid(dst.ip)){ ng('宛先のIPアドレス', `「${dst.ip||'(未入力)'}」は正しいIPアドレスの形式ではありません`); return finish(false); }
+    if(!ipValid(src.mask)){ ng('送信元のサブネットマスク', `「${src.mask}」は正しい形式ではありません`); return finish(false); }
+    if(!ipValid(dst.mask)){ ng('宛先のサブネットマスク', `「${dst.mask}」は正しい形式ではありません`); return finish(false); }
+    ok('IPアドレスの形式', '送信元・宛先ともに正しい形式です');
+
+    // 2) 重複チェック(PC/サーバー/ルーター各ポートすべて)
+    const allIps = [];
+    state.devices.forEach(d=>{
+      if(d.type==='pc'||d.type==='server'){ if(ipValid(d.ip)) allIps.push({owner:LABELS[d.type]+'('+d.ip+')', ip:d.ip}); }
+      if(d.type==='router'){ d.ports.forEach((p,pi)=>{ if(ipValid(p.ip)) allIps.push({owner:'ルーターP'+(pi+1)+'('+p.ip+')', ip:p.ip}); }); }
+    });
+    const dup = allIps.find((a,i)=> allIps.findIndex(b=>b.ip===a.ip) !== i );
+    if(dup){ ng('IPアドレスの重複', `IPアドレス ${dup.ip} が複数の機器で重複しています`); return finish(false); }
+    ok('IPアドレスの重複チェック', '重複はありません');
+
+    // 3) セグメント計算
+    const {find} = computeSegments();
+    const srcSeg = find(nodeKey(src.id,null));
+    const dstSeg = find(nodeKey(dst.id,null));
+
+    if(srcSeg===dstSeg){
+      // 物理的に同じセグメント
+      const nSrc = networkId(src.ip, src.mask);
+      const nDst = networkId(dst.ip, dst.mask);
+      if(nSrc===nDst){
+        ok('同一ネットワークか', `同じ配線（同一ネットワーク）につながっていて、ネットワーク部も一致しています（${intToDotted(nSrc)}）`);
+        return finish(true);
+      } else {
+        ng('同一ネットワークか', `同じ配線でつながっていますが、ネットワーク部が異なります（送信元: ${intToDotted(nSrc)} / 宛先: ${intToDotted(nDst)}）。サブネットマスクかIPアドレスを確認してください。`);
+        return finish(false);
+      }
+    }
+
+    // 4) 別セグメント -> ゲートウェイ経由
+    ok('同一ネットワークか', '送信元と宛先は別のネットワーク（別の配線区画）にあります。ゲートウェイを確認します。');
+
+    if(!src.gateway){ ng('デフォルトゲートウェイの設定', '送信元にデフォルトゲートウェイが設定されていません'); return finish(false); }
+    if(!ipValid(src.gateway)){ ng('デフォルトゲートウェイの設定', `「${src.gateway}」は正しいIPアドレスの形式ではありません`); return finish(false); }
+
+    const nSrc = networkId(src.ip, src.mask);
+    const nGw  = networkId(src.gateway, src.mask);
+    if(nSrc===null || nGw===null || nSrc!==nGw){
+      ng('ゲートウェイのアドレス範囲', `デフォルトゲートウェイ(${src.gateway})が、自分のネットワーク(${nSrc!==null?intToDotted(nSrc):'?'})の外側のアドレスになっています`);
+      return finish(false);
+    }
+    ok('ゲートウェイのアドレス範囲', 'デフォルトゲートウェイは自分と同じネットワーク内のアドレスです');
+
+    // ゲートウェイIPを持つルーターポートが、送信元と同じセグメントにあるか
+    let gwPortNode = null, gwRouter = null, gwPortIndex=null;
+    state.devices.filter(d=>d.type==='router').forEach(r=>{
+      r.ports.forEach((p,pi)=>{
+        if(ipValid(p.ip) && p.ip===src.gateway && find(nodeKey(r.id,pi))===srcSeg){
+          gwPortNode = nodeKey(r.id,pi); gwRouter=r; gwPortIndex=pi;
+        }
+      });
+    });
+    if(!gwPortNode){
+      ng('ゲートウェイ機器の確認', `IPアドレス ${src.gateway} を持つルーターのポートが、送信元と同じ配線区画の中に見つかりません（配線、またはルーターのポート設定を確認してください）`);
+      return finish(false);
+    }
+    ok('ゲートウェイ機器の確認', `ルーターのポート(${gwRouter? 'P'+(gwPortIndex+1):''})が送信元と同じ区画にあり、正しく応答できます`);
+
+    // ルーターを経由して宛先セグメントに届くか
+    const reachable = segmentsReachable(find, srcSeg);
+    if(reachable.has(dstSeg)){
+      ok('ルーター経由での到達性', 'ルーターを経由して、宛先のネットワークまで物理的につながっています');
+      return finish(true);
+    } else {
+      ng('ルーター経由での到達性', 'ルーターを経由しても、宛先のネットワークまで物理的につながっていません（ケーブルの接続やルーターの他のポート設定を確認してください）');
+      return finish(false);
+    }
+  }
+
+  function renderSteps(steps, success){
+    const box = document.getElementById('s3_diagResult');
+    box.innerHTML = steps.map(s=>`
+      <div class="step ${s.status}">
+        <div class="mark">${s.status==='ok'?'✅':'❌'}</div>
+        <div><strong>${s.label}</strong><br>${s.detail}</div>
+      </div>
+    `).join('') + `<div class="verdict ${success?'ok':'ng'}">${success? '🎉 通信は成立します' : '🚫 通信は成立しません'}</div>`;
+  }
+
+  /* ---------- ミッション ---------- */
+  function clearAll(){
+    state.devices=[]; state.cables=[]; state.pendingPort=null; state.selected=null; state.nextId=1;
+  }
+
+  function loadMission(key){
+    clearAll();
+    if(key==='m1'){
+      // お題1: ケーブルが1本抜けている(スイッチ-ルーター間)
+      const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
+      const sw1 = newDevice('switch', 220, 120);
+      const rt1 = newDevice('router', 380, 110);
+      rt1.ports[3] = {ip:'192.168.1.1', mask:'255.255.255.0'}; // 左ポート: ネットワーク1側
+      rt1.ports[1] = {ip:'192.168.2.1', mask:'255.255.255.0'}; // 右ポート: ネットワーク2側
+      const sw2 = newDevice('switch', 560, 120);
+      const sv1 = newDevice('server', 700, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
+      state.devices.push(pc1, sw1, rt1, sw2, sv1);
+      state.cables.push(
+        {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:3}},
+        // sw1(port1) - rt1(port3) のケーブルが「ない」(わざと)
+        {id:'c'+(state.nextId++), a:{deviceId:rt1.id,port:1}, b:{deviceId:sw2.id,port:3}},
+        {id:'c'+(state.nextId++), a:{deviceId:sw2.id,port:1}, b:{deviceId:sv1.id,port:0}}
+      );
+      showMissionNote('お題1：PC → サーバー 間で通信診断をしてみましょう。原因を見つけて、必要なケーブルを追加してください。');
+      setTimeout(()=>{ document.getElementById('s3_srcSelect').value=pc1.id; document.getElementById('s3_dstSelect').value=sv1.id; },0);
+    } else if(key==='m2'){
+      // お題2: 同じスイッチにつながっているのにサブネットマスクが違う
+      const pc1 = newDevice('pc', 100, 150); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='';
+      const pc2 = newDevice('pc', 100, 280); pc2.ip='192.168.1.20'; pc2.mask='255.255.0.0'; pc2.gateway=''; // わざと違うマスク
+      const sw1 = newDevice('switch', 300, 215);
+      state.devices.push(pc1, pc2, sw1);
+      state.cables.push(
+        {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:0}},
+        {id:'c'+(state.nextId++), a:{deviceId:pc2.id,port:0}, b:{deviceId:sw1.id,port:2}}
+      );
+      showMissionNote('お題2：PC1 → PC2 間で通信診断をしてみましょう。同じスイッチにつながっているのに、なぜか失敗します。設定を見直してください。');
+      setTimeout(()=>{ document.getElementById('s3_srcSelect').value=pc1.id; document.getElementById('s3_dstSelect').value=pc2.id; },0);
+    } else if(key==='m3'){
+      // お題3: デフォルトゲートウェイの設定ミス
+      const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.99'; // わざと間違い
+      const sw1 = newDevice('switch', 220, 120);
+      const rt1 = newDevice('router', 380, 110);
+      rt1.ports[3] = {ip:'192.168.1.1', mask:'255.255.255.0'};
+      rt1.ports[1] = {ip:'192.168.2.1', mask:'255.255.255.0'};
+      const sw2 = newDevice('switch', 560, 120);
+      const sv1 = newDevice('server', 700, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
+      state.devices.push(pc1, sw1, rt1, sw2, sv1);
+      state.cables.push(
+        {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:3}},
+        {id:'c'+(state.nextId++), a:{deviceId:sw1.id,port:1}, b:{deviceId:rt1.id,port:3}},
+        {id:'c'+(state.nextId++), a:{deviceId:rt1.id,port:1}, b:{deviceId:sw2.id,port:3}},
+        {id:'c'+(state.nextId++), a:{deviceId:sw2.id,port:1}, b:{deviceId:sv1.id,port:0}}
+      );
+      showMissionNote('お題3：PC → サーバー 間で通信診断をしてみましょう。ケーブルはすべてつながっていますが、まだ失敗します。PCの設定を確認してください。');
+      setTimeout(()=>{ document.getElementById('s3_srcSelect').value=pc1.id; document.getElementById('s3_dstSelect').value=sv1.id; },0);
+    }
+    render();
+  }
+
+  function showMissionNote(text){
+    let box = document.getElementById('s3_missionNote');
+    if(!box){
+      box = document.createElement('div');
+      box.id='s3_missionNote';
+      box.className='missionbox';
+      canvasWrap.parentNode.insertBefore(box, canvasWrap);
+    }
+    box.textContent = '📝 '+text;
+  }
+  function clearMissionNote(){
+    const box = document.getElementById('s3_missionNote');
+    if(box) box.remove();
+  }
+
+  /* ---------- イベント登録 ---------- */
+  document.getElementById('s3_app').querySelectorAll('[data-add]').forEach(btn=>{
+    btn.addEventListener('click', ()=> addDevice(btn.dataset.add));
+  });
+  document.getElementById('s3_cableModeBtn').addEventListener('click', ()=> setMode('cable'));
+  document.getElementById('s3_selectModeBtn').addEventListener('click', ()=> setMode('select'));
+  document.getElementById('s3_deleteModeBtn').addEventListener('click', ()=> setMode('delete'));
+  document.getElementById('s3_resetBtn').addEventListener('click', ()=>{
+    clearAll(); clearMissionNote(); document.getElementById('s3_missionSelect').value='';
+    document.getElementById('s3_settingsPanel').innerHTML='<p class="hint">機器をクリックすると設定が表示されます</p>';
+    document.getElementById('s3_diagResult').innerHTML='';
+    render();
+  });
+  document.getElementById('s3_diagBtn').addEventListener('click', diagnose);
+  document.getElementById('s3_missionSelect').addEventListener('change', (e)=>{
+    if(e.target.value){ loadMission(e.target.value); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

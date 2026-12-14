@@ -55,8 +55,12 @@
             },
             // 9. 待ち行列シミュレーター（基礎編／実践編）
             queue: {
-                basic: 'https://h-miura-358.github.io/r8-joho1/queue_sim_basic.html', // 基礎編のURL。空の場合は自動的にグレースケール（無効化）になります
-                practice: 'https://h-miura-358.github.io/r8-joho1/queue_sim_practice.html' // 実践編のURL
+                basic: '', // 基礎編のURL。空の場合は自動的にグレースケール（無効化）になります
+                practice: '' // 実践編のURL
+            },
+            // 10. ネットワーク通信シミュレーター
+            network: {
+                tool: '' // ネットワーク通信シミュレーターのURL
             }
         };
 
@@ -402,6 +406,19 @@
         <div class="sub-title">4. ネットワーク</div>
 
         <div class="grid-container">
+            <div class="card-row">
+                <div class="card-cell">
+                    <div class="card">
+                        <span class="card-tag tag-tech">通信・パケット</span>
+                        <h2>ネットワーク通信シミュレーター</h2>
+                        <p>データが小さなパケットに分割され、複数の経路をホップしながら宛先まで届く様子を可視化し、ネットワーク通信の仕組みを体験します。</p>
+                        <div class="btn-container">
+                            <div class="btn-cell" style="width:100%; padding:0;"><a href="#" id="network-tool" class="btn btn-tool">💻 体験ツール</a></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-cell"></div>
+            </div>
             <!-- 今後、ネットワーク分野のコンテンツカードをここに追加してください -->
         </div>
 
