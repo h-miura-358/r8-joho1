@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webとメールの通信のしくみ</title>
+<meta name="claude:search" content="インターネットのサービス解説アニメーション。Webページを見るときのDNSサーバとWebサーバとの通信、および電子メールをSMTP・POP・IMAPで送受信する流れを、再生ボタンでステップごとに動かして確認できる。データが曲線の経路を滑らかに流れ、到着時に波紋が広がる図解アニメーション。ラベルは線の上に白い背景付きで読みやすく表示される。">
+<style>
+  :root{
+    --panel:#ffffff; --panel-soft:#eef5ff;
+    --ink:#333333; --ink-soft:#666666;
+    --line:#dddddd;
+    --accent:#4a90e2; --accent-soft:#eef5ff;
+    --mail:#e67e22; --mail-soft:#fdeee6;
+    --good:#27ae60;
+    --radius:10px;
+    font-family:"Yu Gothic",sans-serif;
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  *{box-sizing:border-box;}
+  body{
+    margin:0; min-height:100vh;
+    background:#f4f6f8;
+    color:var(--ink); padding:20px;
+  }
+  .wrap{max-width:1100px;margin:0 auto;}
+  header{text-align:center;color:var(--ink);margin-bottom:16px;}
+  header h1{font-size:clamp(20px,3.2vw,28px);margin:0 0 6px;font-weight:700;}
+  header p{margin:0;color:#666;font-size:14px;}
+
+  .panel{
+    background:var(--panel); border-radius:12px; padding:20px;
+    box-shadow:0 2px 8px rgba(0,0,0,.1);
+    margin-bottom:20px;
+  }
+  .panel h2{margin:0 0 8px;font-size:18px;color:var(--ink);}
+
+  .stage{
+    position:relative; width:100%; border-radius:var(--radius);
+    background:
+      radial-gradient(500px 260px at 15% 15%, rgba(47,111,237,.07), transparent 60%),
+      radial-gradient(500px 260px at 85% 85%, rgba(217,84,42,.06), transparent 60%),
+      linear-gradient(180deg,#f8fafc,#eef2f8);
+    border:1px solid var(--line); overflow:hidden; margin-top:10px;
+  }
+  svg.diagram{display:block;width:100%;height:auto;}
+
+  .stage-row{display:grid;grid-template-columns:1fr;gap:14px;margin-top:10px;}
+  @media(min-width:860px){.stage-row{grid-template-columns:3fr 2fr;align-items:stretch;}}
+  .stage-row .stage{margin-top:0;}
+
+  .device-panel{background:#1b2436;border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;min-height:260px;}
+  .device-panel .screen{background:#fff;border-radius:10px;overflow:hidden;flex:1;display:flex;flex-direction:column;}
+  .device-caption{color:#92a4c0;font-size:11.5px;text-align:center;margin:8px 0 0;}
+
+  .browser-bar{display:flex;align-items:center;gap:5px;padding:8px 10px;background:#eef1f6;border-bottom:1px solid #dde3ec;}
+  .browser-bar .traffic{width:9px;height:9px;border-radius:50%;background:#d8dee8;flex:0 0 auto;}
+  .addr-bar{flex:1;margin-left:6px;background:#fff;border:1px solid #d8dee8;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--ink);display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;}
+  .addr-bar .lock{flex:0 0 auto;font-size:12px;}
+  .browser-body{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;min-height:150px;}
+  .loading-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .spinner{width:32px;height:32px;border-radius:50%;border:4px solid #dbe3ee;border-top-color:var(--accent);animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-size:12.5px;color:var(--ink-soft);text-align:center;margin:0;}
+  .page-mock{width:100%;}
+  .dummy-page{width:100%;background:#fff;border-radius:8px;overflow:hidden;font-size:9.5px;color:var(--ink);border:1px solid #eef1f6;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+  .dp-logos{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 6px;background:#fafbfd;border-bottom:1px solid #eef1f6;}
+  .dp-ic{width:15px;height:15px;border-radius:5px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;flex:0 0 auto;}
+  .dp-brand{margin:0 4px;text-align:center;line-height:1.1;}
+  .dp-brand b{font-weight:900;font-size:12.5px;color:#2f6fed;}
+  .dp-brand span{display:block;font-size:7px;color:var(--ink-soft);font-weight:700;letter-spacing:.04em;}
+  .dp-search{display:flex;gap:4px;padding:6px 10px;}
+  .dp-search-box{flex:1;height:15px;border-radius:5px;background:#f0f3f8;border:1px solid #dde3ec;}
+  .dp-search-btn{background:var(--accent);color:#fff;font-size:8px;font-weight:800;border-radius:5px;padding:0 8px;display:flex;align-items:center;white-space:nowrap;}
+  .dp-tabs{display:flex;gap:7px;padding:5px 10px;border-bottom:1px solid #eef1f6;overflow:hidden;white-space:nowrap;}
+  .dp-tabs span{font-size:8px;color:var(--ink-soft);}
+  .dp-tabs span.on{color:var(--accent);font-weight:800;border-bottom:2px solid var(--accent);padding-bottom:3px;}
+  .dp-content{display:flex;gap:8px;padding:8px 10px;}
+  .dp-list{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .dp-row{display:flex;align-items:center;gap:4px;}
+  .dp-bar{height:7px;border-radius:4px;background:#e7ecf3;display:block;}
+  .dp-bar.w95{width:95%;} .dp-bar.w90{width:90%;} .dp-bar.w85{width:85%;} .dp-bar.w80{width:80%;} .dp-bar.w75{width:75%;} .dp-bar.w70{width:70%;} .dp-bar.w60{width:60%;}
+  .dp-bar.small{height:6px;margin-top:4px;}
+  .dp-tag{font-size:6px;font-weight:800;color:#fff;background:#f0954f;border-radius:3px;padding:1px 3px;flex:0 0 auto;}
+  .dp-side{width:66px;display:flex;flex-direction:column;gap:4px;flex:0 0 auto;}
+  .dp-thumb{width:100%;height:34px;border-radius:5px;background:#eef1f6;}
+  .dp-ad{margin-top:4px;background:linear-gradient(135deg,#334066,#1b2436);color:#fff;border-radius:6px;padding:6px;font-size:7px;text-align:center;line-height:1.4;}
+  .dp-ad span{display:block;font-size:6px;opacity:.8;margin-top:2px;}
+
+  .mail-screens{display:flex;gap:8px;flex:1;}
+  .mini-screen{flex:1;background:#fff;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:220px;}
+  .mini-head{background:#eef1f6;padding:7px 10px;font-size:11px;font-weight:700;color:var(--ink-soft);border-bottom:1px solid #dde3ec;}
+  .mini-body{padding:11px;flex:1;display:flex;flex-direction:column;gap:7px;}
+  .compose-field{font-size:11px;color:var(--ink-soft);background:#f4f7fb;border-radius:6px;padding:6px 8px;}
+  .compose-body{line-height:1.55;}
+  .send-btn{margin-top:4px;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:800;background:var(--line);color:#8a97a8;transition:.3s;}
+  .send-btn.sent{background:var(--mail);color:#fff;}
+  .mini-status{font-size:11px;color:var(--good);font-weight:700;min-height:14px;margin:2px 0 0;}
+  .mail-flow-arrow{align-self:center;font-size:18px;color:var(--line);transition:.3s;}
+  .mail-flow-arrow.active{color:var(--mail);animation:arrowPulse .8s ease-in-out infinite;}
+  @keyframes arrowPulse{0%,100%{transform:translateX(0);}50%{transform:translateX(4px);}}
+  .mini-body-flat{padding:0 !important;gap:0 !important;}
+  .inbox-toolbar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #eef1f6;font-size:10px;color:var(--ink-soft);}
+  .inbox-count{margin-left:auto;font-size:9px;color:var(--ink-soft);}
+  .inbox-list{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  .inbox-empty-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:1;padding:14px 8px;text-align:center;}
+  .inbox-empty-ico{font-size:24px;}
+  .inbox-empty-text{font-size:9.5px;color:var(--ink-soft);margin:0;}
+  @keyframes popIn{from{transform:scale(.85);opacity:0;}to{transform:scale(1);opacity:1;}}
+  .inbox-item{display:flex;gap:7px;align-items:flex-start;padding:8px 10px;border-left:3px solid var(--mail);background:var(--mail-soft);animation:popIn .4s cubic-bezier(.34,1.56,.64,1);}
+  .inbox-avatar{width:20px;height:20px;border-radius:50%;background:var(--mail);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .inbox-text{flex:1;min-width:0;}
+  .inbox-subject{font-size:10.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .inbox-preview{font-size:9.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .inbox-date{font-size:8.5px;color:var(--ink-soft);flex:0 0 auto;white-space:nowrap;}
+
+  .node-label{font-size:19px;font-weight:800;fill:var(--ink);}
+  .node-sub{font-size:13px;fill:var(--ink-soft);font-weight:600;}
+
+  .edge{stroke:var(--line);stroke-width:3;fill:none;stroke-linecap:round;transition:stroke .25s;}
+  .edge.active{stroke:var(--accent);stroke-width:4.5;stroke-dasharray:9 9;animation:dashflow .55s linear infinite;
+    filter:drop-shadow(0 0 5px rgba(47,111,237,.55));}
+  .edge.active.mail{stroke:var(--mail);filter:drop-shadow(0 0 5px rgba(217,84,42,.5));}
+  @keyframes dashflow{to{stroke-dashoffset:-36;}}
+
+  .edge-label{font-size:16px;fill:var(--ink-soft);font-weight:800;transition:fill .2s;}
+  .edge-label.active{fill:var(--accent);}
+  .edge-label.active.mail{fill:var(--mail);}
+
+  .node-group{animation:floaty 4.5s ease-in-out infinite;}
+  .node-group:nth-of-type(2){animation-delay:-1.1s;}
+  .node-group:nth-of-type(3){animation-delay:-2.3s;}
+  .node-group:nth-of-type(4){animation-delay:-3.2s;}
+  @keyframes floaty{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+
+  .node-box{fill:var(--panel-soft);stroke:var(--line);stroke-width:1.5;
+    transition:fill .3s,stroke .3s,filter .3s; transform-box:fill-box; transform-origin:center;}
+  .node-box.active{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.25;
+    animation:boxPulseBlue 1.05s ease-in-out infinite;}
+  .node-box.active.mail{fill:var(--mail-soft);stroke:var(--mail);animation:boxPulseMail 1.05s ease-in-out infinite;}
+  @keyframes boxPulseBlue{0%,100%{filter:drop-shadow(0 0 0 rgba(47,111,237,0));}50%{filter:drop-shadow(0 0 12px rgba(47,111,237,.55));}}
+  @keyframes boxPulseMail{0%,100%{filter:drop-shadow(0 0 0 rgba(217,84,42,0));}50%{filter:drop-shadow(0 0 12px rgba(217,84,42,.5));}}
+
+  .node-ico{font-size:31px;transform-box:fill-box;transform-origin:center;}
+  .node-ico.bump{animation:iconBump .55s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes iconBump{0%{transform:scale(1) rotate(0);}35%{transform:scale(1.4) rotate(-6deg);}65%{transform:scale(.9) rotate(4deg);}100%{transform:scale(1) rotate(0);}}
+
+  .packet{opacity:0;}
+  .packet.show{opacity:1;}
+  .packet circle{fill:var(--accent);filter:drop-shadow(0 2px 5px rgba(47,111,237,.5));}
+  .packet.mail circle{fill:var(--mail);filter:drop-shadow(0 2px 5px rgba(217,84,42,.5));}
+  .packet text{fill:#fff;font-size:14px;font-weight:800;text-anchor:middle;dominant-baseline:central;}
+
+  .trail{opacity:.55;pointer-events:none;}
+  .trail.a{fill:var(--accent);}
+  .trail.m{fill:var(--mail);}
+
+  .ring{fill:none;stroke-width:3;pointer-events:none;animation:ringPulse .65s cubic-bezier(.22,.9,.3,1) forwards;}
+  .ring.a{stroke:var(--accent);}
+  .ring.m{stroke:var(--mail);}
+  @keyframes ringPulse{from{r:4;stroke-width:4;opacity:.95;}to{r:42;stroke-width:0.5;opacity:0;}}
+
+  .sparkle{font-size:17px;pointer-events:none;animation:sparkleFloat 1.1s ease-out forwards;}
+  @keyframes sparkleFloat{
+    0%{opacity:0;transform:translate(0,0) scale(.4) rotate(0deg);}
+    15%{opacity:1;}
+    100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(var(--rot));}
+  }
+
+  .caption-row{display:flex;gap:14px;align-items:flex-start;margin-top:16px;flex-wrap:wrap;}
+  .step-badge{
+    flex:0 0 auto; width:40px;height:40px;border-radius:50%;
+    background:var(--accent); color:#fff; display:flex;align-items:center;justify-content:center;
+    font-weight:900; font-size:17px; transition:transform .3s cubic-bezier(.34,1.56,.64,1),background .2s;
+  }
+  .step-badge.mail{background:var(--mail);}
+  .step-badge.bump{animation:badgeBump .5s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes badgeBump{0%{transform:scale(1);}40%{transform:scale(1.25) rotate(8deg);}100%{transform:scale(1);}}
+
+  .caption-text{flex:1;min-width:220px;}
+  .cap-inner{transition:opacity .22s ease,transform .22s ease;}
+  .cap-inner.cap-hide{opacity:0;transform:translateY(6px);}
+  .caption-text .main{font-size:17.5px;font-weight:800;margin:0 0 4px;}
+  .caption-text .sub{font-size:14.5px;color:var(--ink-soft);margin:0;line-height:1.55;}
+  .caption-text .proto{
+    display:inline-block;margin-top:8px;font-size:13px;font-weight:800;
+    background:var(--accent-soft);color:var(--accent);padding:4px 12px;border-radius:999px;
+  }
+  .caption-text .proto.mail{background:var(--mail-soft);color:var(--mail);}
+
+  .controls{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap;}
+  button.ctrl{
+    appearance:none;border:none;border-radius:8px;padding:10px 20px;font-size:15px;font-weight:normal;
+    cursor:pointer;transition:.15s;display:flex;align-items:center;gap:6px;
+  }
+  button.ctrl.primary{background:var(--accent);color:#fff;}
+  button.ctrl.primary.mail{background:var(--mail);}
+  button.ctrl.ghost{background:#ccc;color:#333;}
+  button.ctrl:disabled{background:#ccc;color:#fff;cursor:not-allowed;}
+  button.ctrl:hover:not(:disabled){opacity:.9;}
+  .progress-dots{display:flex;gap:6px;margin-left:auto;}
+  .progress-dots span{width:9px;height:9px;border-radius:50%;background:var(--line);transition:.25s;}
+  .progress-dots span.on{background:var(--accent);transform:scale(1.25);}
+  .progress-dots span.on.mail{background:var(--mail);}
+
+  .steplist{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:7px;}
+  .steplist li{
+    display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:10px;
+    font-size:14px;color:var(--ink-soft);border:1px solid transparent;transition:.25s;
+  }
+  .steplist li.current{background:var(--accent-soft);color:var(--ink);border-color:var(--accent);font-weight:700;transform:translateX(2px);}
+  .steplist li.current.mail{background:var(--mail-soft);border-color:var(--mail);}
+  .steplist li.done{color:var(--good);}
+  .steplist .check{width:17px;text-align:center;flex:0 0 auto;color:var(--good);font-weight:900;font-size:13px;}
+  .steplist .n{width:22px;height:22px;border-radius:50%;background:var(--panel-soft);display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex:0 0 auto;transition:.2s;}
+  .steplist li.current .n{background:var(--accent);color:#fff;}
+  .steplist li.current.mail .n{background:var(--mail);}
+
+  .panel2{display:grid;grid-template-columns:1fr;gap:14px;margin-top:18px;}
+  @media(min-width:760px){.panel2{grid-template-columns:1fr 1fr;}}
+  .infobox{background:var(--panel-soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;}
+  .infobox h3{margin:0 0 8px;font-size:15px;}
+  .infobox p{margin:0 0 7px;font-size:14px;color:var(--ink-soft);line-height:1.65;}
+  .infobox .url-parts{font-family:"SFMono-Regular",Consolas,monospace;font-size:14.5px;margin:8px 0;word-break:break-all;}
+  .chip{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:800;margin:1px;}
+  .c1{background:#f3e8ff;color:#8b2fd6;}
+  .c2{background:#e0f2fe;color:#0369a1;}
+  .c3{background:#dcfce7;color:#15803d;}
+  .c4{background:#ffedd5;color:#c2410c;}
+  .c5{background:#fef9c3;color:#854d0e;}
+  .c6{background:#fee2e2;color:#b91c1c;}
+
+  .toggle-row{display:flex;gap:8px;margin-top:4px;}
+  .toggle-btn{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px 8px;font-size:13.5px;font-weight:800;cursor:pointer;color:var(--ink-soft);transition:.2s;}
+  .toggle-btn.active{border-color:var(--mail);background:var(--mail-soft);color:var(--mail);transform:translateY(-1px);}
+
+  .keywords{margin-top:20px;}
+  .keywords h3{font-size:14px;color:#cfe0f6;margin:0 0 10px;font-weight:700;}
+  .kw-grid{display:flex;flex-wrap:wrap;gap:8px;}
+  .kw{
+    font-size:13.5px;font-weight:700;color:#e8f0fc;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.2);padding:7px 13px;border-radius:999px;transition:.25s;
+  }
+  .kw.lit{background:#eaf1fb;color:#15223a;border-color:#eaf1fb;transform:translateY(-2px) scale(1.04);}
+
+  footer{text-align:center;color:#8ea3c2;font-size:12px;margin-top:26px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Webとメールの通信のしくみ</h1>
+  </header>
+
+  <!-- ============ ① WEB ============ -->
+  <section class="panel" id="panelWeb">
+    <h2>①Webページの閲覧</h2>
+
+    <div class="stage-row">
+      <div class="stage">
+      <svg class="diagram" viewBox="0 0 900 400" role="img" aria-label="ブラウザ・DNSサーバ・Webサーバの間でIPアドレスの問い合わせとHTTP通信が、曲線の経路をデータが流れるアニメーションで表現されている図">
+        <!-- curved edges -->
+        <path id="web-edge-0" class="edge" d="M 180,256 Q 300,56 420,142"/>
+        <path id="web-edge-1" class="edge" d="M 226,300 Q 446,366 674,290"/>
+
+        <!-- effects layer -->
+        <g id="web-fx"></g>
+
+        <!-- labels (background rects are injected by script, just before each text) -->
+        <text x="448" y="312" text-anchor="middle" class="edge-label" id="web-label-1">③④ HTTPで通信</text>
+
+        <!-- nodes -->
+        <g id="web-node-browser" class="node-group">
+          <rect class="node-box" x="50" y="250" width="176" height="100" rx="16"/>
+          <text x="138" y="292" text-anchor="middle" class="node-ico">💻</text>
+          <text x="138" y="320" text-anchor="middle" class="node-label">Webブラウザ</text>
+          <text x="138" y="336" text-anchor="middle" class="node-sub">（利用者の端末）</text>
+        </g>
+
+        <g id="web-node-dns" class="node-group">
+          <rect class="node-box" x="386" y="44" width="180" height="104" rx="16"/>
+          <text x="476" y="84" text-anchor="middle" class="node-ico">🗂️</text>
+          <text x="476" y="112" text-anchor="middle" class="node-label">DNSサーバ</text>
+          <text x="476" y="130" text-anchor="middle" class="node-sub">ドメイン名⇔IPアドレス変換</text>
+        </g>
+
+        <g id="web-node-webserver" class="node-group">
+          <rect class="node-box" x="666" y="240" width="180" height="100" rx="16"/>
+          <g class="node-ico" transform="translate(756,272)">
+            <rect x="-13" y="-15" width="26" height="30" rx="5" fill="#55606f" stroke="#2c3542" stroke-width="1.5"/>
+            <circle cx="-6" cy="-9" r="1.9" fill="#4fd1a0"/>
+            <rect x="-7" y="-1" width="14" height="2.4" rx="1.2" fill="#c7d0db"/>
+            <rect x="-7" y="4" width="14" height="2.4" rx="1.2" fill="#c7d0db"/>
+            <rect x="-7" y="9" width="9" height="2.4" rx="1.2" fill="#8a97a8"/>
+          </g>
+          <text x="756" y="310" text-anchor="middle" class="node-label">Webサーバ</text>
+          <text x="756" y="326" text-anchor="middle" class="node-sub">Webページを管理・配信</text>
+        </g>
+
+        <!-- packet -->
+        <g id="web-packet" class="packet">
+          <circle r="18"/>
+          <text id="web-packet-text" x="0" y="0">?</text>
+        </g>
+      </svg>
+      </div>
+      <div class="device-panel" id="webDevice">
+        <div class="screen">
+          <div class="browser-bar">
+            <span class="traffic"></span><span class="traffic"></span><span class="traffic"></span>
+            <div class="addr-bar"><span class="lock" id="webLock">⏳</span><span id="webAddrText">www.sample-net.jp</span></div>
+          </div>
+          <div class="browser-body">
+            <div class="loading-wrap" id="webLoadingWrap">
+              <div class="spinner"></div>
+              <p class="loading-text" id="webLoadingText">DNSサーバに問い合わせています…</p>
+            </div>
+            <div class="page-mock" id="webPageMock" style="display:none;">
+              <div class="dummy-page">
+                <div class="dp-logos">
+                  <span class="dp-ic" style="background:#4f7df0;">P</span>
+                  <span class="dp-ic" style="background:#f0954f;">O</span>
+                  <span class="dp-ic" style="background:#4fb36a;">S</span>
+                  <div class="dp-brand"><b>net!</b><span>PORTAL</span></div>
+                  <span class="dp-ic" style="background:#caa24f;">T</span>
+                  <span class="dp-ic" style="background:#8a8f99;">C</span>
+                  <span class="dp-ic" style="background:#d25a5a;">M</span>
+                </div>
+                <div class="dp-search">
+                  <div class="dp-search-box"></div>
+                  <div class="dp-search-btn">検索</div>
+                </div>
+                <div class="dp-tabs">
+                  <span class="on">主要</span><span>経済</span><span>エンタメ</span><span>スポーツ</span><span>国内</span>
+                </div>
+                <div class="dp-content">
+                  <div class="dp-list">
+                    <div class="dp-row"><span class="dp-bar w95"></span></div>
+                    <div class="dp-row"><span class="dp-bar w75"></span><span class="dp-tag">NEW</span></div>
+                    <div class="dp-row"><span class="dp-bar w85"></span></div>
+                    <div class="dp-row"><span class="dp-bar w70"></span><span class="dp-tag">NEW</span></div>
+                    <div class="dp-row"><span class="dp-bar w90"></span></div>
+                    <div class="dp-row"><span class="dp-bar w60"></span></div>
+                  </div>
+                  <div class="dp-side">
+                    <div class="dp-thumb"></div>
+                    <span class="dp-bar w80 small"></span>
+                    <div class="dp-ad">広告<span>サンプル広告</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="device-caption">パソコンの画面（イメージ）</p>
+      </div>
+    </div>
+
+    <div class="caption-row">
+      <div class="step-badge" id="webStepBadge">1</div>
+      <div class="caption-text">
+        <div class="cap-inner" id="webCapInner">
+          <p class="main" id="webStepMain">URLを入力</p>
+          <p class="sub" id="webStepSub">Webブラウザが、ドメイン名からIPアドレスを調べるようDNSサーバに問い合わせる。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl ghost" id="webPrev" onclick="webStep(-1)">◀ 戻る</button>
+      <button class="ctrl primary" id="webPlay" onclick="webToggleAuto()">▶ 自動再生</button>
+      <button class="ctrl primary" id="webNext" onclick="webStep(1)">次へ ▶</button>
+      <button class="ctrl ghost" onclick="webReset()">⟲ 最初から</button>
+      <div class="progress-dots" id="webDots"></div>
+    </div>
+
+    <ol class="steplist" id="webStepList"></ol>
+  </section>
+
+  <!-- ============ ② MAIL ============ -->
+  <section class="panel" id="panelMail">
+    <h2>②メールの送受信</h2>
+
+    <div class="stage-row">
+      <div class="stage">
+      <svg class="diagram" viewBox="0 0 760 440" role="img" aria-label="送信者から送信メールサーバへ、さらに受信メールサーバを経て受信者へと、上下2段に配置された経路を電子メールが流れて届く様子の図">
+        <!-- 上段:送信者→送信メールサーバ　右側で下段へ　下段:受信メールサーバ→受信者 -->
+        <path id="mail-edge-0" class="edge" d="M 220,90 Q 380,50 540,90"/>
+        <path id="mail-edge-1" class="edge" d="M 630,140 Q 560,220 630,300"/>
+        <path id="mail-edge-2" class="edge" d="M 540,350 Q 380,290 220,350"/>
+
+        <g id="mail-fx"></g>
+
+        <text x="380" y="44" text-anchor="middle" class="edge-label" id="mail-label-0">SMTP</text>
+        <text x="470" y="220" text-anchor="middle" class="edge-label" id="mail-label-1">SMTP</text>
+        <text x="380" y="294" text-anchor="middle" class="edge-label" id="mail-label-2">POP / IMAP</text>
+
+        <g id="mail-node-sender" class="node-group">
+          <rect class="node-box" x="40" y="40" width="180" height="100" rx="16"/>
+          <text x="130" y="80" text-anchor="middle" class="node-ico">🧑‍💻</text>
+          <text x="130" y="108" text-anchor="middle" class="node-label">送信者</text>
+          <text x="130" y="126" text-anchor="middle" class="node-sub">taro@example.ed.jp</text>
+        </g>
+
+        <g id="mail-node-sendsv" class="node-group">
+          <rect class="node-box" x="540" y="40" width="180" height="100" rx="16"/>
+          <text x="630" y="80" text-anchor="middle" class="node-ico">📮</text>
+          <text x="630" y="108" text-anchor="middle" class="node-label">送信メールサーバ</text>
+          <text x="630" y="126" text-anchor="middle" class="node-sub">ドメイン名で転送先を判断</text>
+        </g>
+
+        <g id="mail-node-recvsv" class="node-group">
+          <rect class="node-box" x="540" y="300" width="180" height="100" rx="16"/>
+          <text x="630" y="340" text-anchor="middle" class="node-ico">📬</text>
+          <text x="630" y="368" text-anchor="middle" class="node-label">受信メールサーバ</text>
+          <text x="630" y="386" text-anchor="middle" class="node-sub">ユーザ名で受信者を判断</text>
+        </g>
+
+        <g id="mail-node-receiver" class="node-group">
+          <rect class="node-box" x="40" y="300" width="180" height="100" rx="16"/>
+          <text x="130" y="340" text-anchor="middle" class="node-ico">🧑‍💻</text>
+          <text x="130" y="368" text-anchor="middle" class="node-label">受信者</text>
+          <text x="130" y="386" text-anchor="middle" class="node-sub">hanako@test.ne.jp</text>
+        </g>
+
+        <g id="mail-packet" class="packet mail">
+          <circle r="18"/>
+          <text id="mail-packet-text" x="0" y="0">✉</text>
+        </g>
+      </svg>
+      </div>
+      <div class="device-panel" id="mailDevice">
+        <div class="mail-screens">
+          <div class="mini-screen">
+            <div class="mini-head">送信者の画面（taro@example.ed.jp）</div>
+            <div class="mini-body">
+              <div class="compose-field">宛先：hanako@test.ne.jp</div>
+              <div class="compose-field">件名：こんにちは</div>
+              <div class="compose-field compose-body">お世話になっております。<br>本日は資料をお送りします。<br>……</div>
+              <button class="send-btn" id="mailSendBtn">送信</button>
+              <p class="mini-status" id="mailSenderStatus"></p>
+            </div>
+          </div>
+          <div class="mail-flow-arrow" id="mailFlowArrow">→</div>
+          <div class="mini-screen">
+            <div class="mini-head">受信者の画面（hanako@test.ne.jp）</div>
+            <div class="mini-body mini-body-flat">
+              <div class="inbox-toolbar"><span>📥 受信トレイ</span><span class="inbox-count" id="mailInboxCount"></span></div>
+              <div class="inbox-list" id="mailInboxList">
+                <div class="inbox-empty-wrap">
+                  <div class="inbox-empty-ico">📨</div>
+                  <p class="inbox-empty-text">新着メールはまだありません</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="device-caption">パソコンの画面（イメージ）</p>
+      </div>
+    </div>
+
+    <div class="caption-row">
+      <div class="step-badge mail" id="mailStepBadge">1</div>
+      <div class="caption-text">
+        <div class="cap-inner" id="mailCapInner">
+          <p class="main" id="mailStepMain">送信者が電子メールを送信する</p>
+          <p class="sub" id="mailStepSub">送信者のメールソフトから、送信メールサーバへメールが送られる。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl ghost" id="mailPrev" onclick="mailStep(-1)">◀ 戻る</button>
+      <button class="ctrl primary mail" id="mailPlay" onclick="mailToggleAuto()">▶ 自動再生</button>
+      <button class="ctrl primary mail" id="mailNext" onclick="mailStep(1)">次へ ▶</button>
+      <button class="ctrl ghost" onclick="mailReset()">⟲ 最初から</button>
+      <div class="progress-dots" id="mailDots"></div>
+    </div>
+
+    <ol class="steplist" id="mailStepList"></ol>
+  </section>
+
+  
+</div>
+
+<script>
+/* ========== DATA ========== */
+const webSteps = [
+  { from:'browser', to:'dns', edge:0, label:'①', main:'URLを入力',
+    sub:'Webブラウザが、ドメイン名からIPアドレスを調べるようDNSサーバに問い合わせる。', proto:'DNS', icon:'?', kw:['dns','domain','client'] },
+  { from:'dns', to:'browser', edge:0, label:'②', main:'IPアドレスを返す　203.0.113.10',
+    sub:'DNSサーバが、ドメイン名に対応するIPアドレスをWebブラウザに返す。', proto:'DNS', icon:'IP', kw:['dns','server'] },
+  { from:'browser', to:'webserver', edge:1, label:'③', main:'Webページのデータを要求',
+    sub:'WebブラウザがIPアドレス宛てに、Webページのデータをくださいと要求する。', proto:'HTTP', icon:'GET', kw:['http','web','client'] },
+  { from:'webserver', to:'browser', edge:1, label:'④', main:'Webページのデータを送信',
+    sub:'Webサーバが、要求されたWebページのデータをWebブラウザへ送信する。', proto:'HTTP', icon:'DATA', kw:['http','web','server'] },
+  { from:'browser', to:'browser', edge:-1, label:'⑤', main:'Webブラウザでページを表示',
+    sub:'受け取ったデータをもとに、Webブラウザがページを画面に表示する。', proto:'表示完了', icon:'✓', kw:['client'], finish:true },
+];
+
+const mailSteps = [
+  { from:'sender', to:'sendsv', edge:0, label:'1', main:'送信者が電子メールを送信する',
+    sub:'送信者のメールソフトから、送信メールサーバへメールが送られる。', proto:'SMTP', icon:'✉', kw:['smtp','client','server'] },
+  { from:'sendsv', to:'recvsv', edge:1, label:'2', main:'送信メールサーバが受信メールサーバへ転送する',
+    sub:'送信メールサーバは、受け手のメールアドレスのドメイン名をもとに、通信を行う受信メールサーバを判断して転送する。', proto:'SMTP', icon:'✉', kw:['smtp','domain','server'] },
+  { from:'recvsv', to:'receiver', edge:2, label:'3', main:'受信者がメールを受信する',
+    sub:'受信メールサーバは、受け手のメールアドレスのユーザ名をもとに受信者を判断する。受信者はPOPまたはIMAPでメールを受け取る。', proto:'POP または IMAP', icon:'✉', kw:['pop','imap','server','client'], finish:true },
+];
+
+// 各エッジの「順方向」(from→to が最初に現れる向き)の二次ベジェ制御点
+const webEdgeGeom = {
+  0:{ p0:{x:180,y:256}, c:{x:300,y:56},  p1:{x:420,y:142}, fromKey:'browser', toKey:'dns' },
+  1:{ p0:{x:226,y:300}, c:{x:446,y:366}, p1:{x:674,y:290}, fromKey:'browser', toKey:'webserver' },
+};
+const mailEdgeGeom = {
+  0:{ p0:{x:220,y:90},  c:{x:380,y:50},  p1:{x:540,y:90},  fromKey:'sender',  toKey:'sendsv' },
+  1:{ p0:{x:630,y:140}, c:{x:560,y:220}, p1:{x:630,y:300}, fromKey:'sendsv',  toKey:'recvsv' },
+  2:{ p0:{x:540,y:350}, c:{x:380,y:290}, p1:{x:220,y:350}, fromKey:'recvsv',  toKey:'receiver' },
+};
+
+function bezierPoint(p0,c,p1,t){
+  const mt = 1-t;
+  return {
+    x: mt*mt*p0.x + 2*mt*t*c.x + t*t*p1.x,
+    y: mt*mt*p0.y + 2*mt*t*c.y + t*t*p1.y
+  };
+}
+// 軽いオーバーシュート（弾むような到着感）
+function easeOutBack(t){
+  const c1 = 1.5, c3 = c1 + 1;
+  return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2);
+}
+
+/* 生徒のパソコン画面のイメージを、通信の進行に合わせて更新する */
+function updateWebDevice(idx){
+  const lock = document.getElementById('webLock');
+  if(!lock) return;
+  const loadingWrap = document.getElementById('webLoadingWrap');
+  const pageMock = document.getElementById('webPageMock');
+  const loadingText = document.getElementById('webLoadingText');
+  const texts = [
+    'DNSサーバに問い合わせています…',
+    'IPアドレス（203.0.113.10）を受け取りました',
+    'Webサーバにページを要求しています（HTTP）',
+    'Webページのデータを受信しています…'
+  ];
+  if(idx < 4){
+    lock.textContent = '⏳';
+    loadingWrap.style.display = 'flex';
+    pageMock.style.display = 'none';
+    loadingText.textContent = texts[idx] || texts[0];
+  } else {
+    lock.textContent = '🔒';
+    loadingWrap.style.display = 'none';
+    pageMock.style.display = 'block';
+  }
+}
+function updateMailDevice(idx){
+  const sendBtn = document.getElementById('mailSendBtn');
+  if(!sendBtn) return;
+  const senderStatus = document.getElementById('mailSenderStatus');
+  const arrow = document.getElementById('mailFlowArrow');
+  const list = document.getElementById('mailInboxList');
+  const count = document.getElementById('mailInboxCount');
+  sendBtn.classList.toggle('sent', idx >= 0);
+  senderStatus.textContent = idx >= 0 ? '送信済み' : '';
+  arrow.classList.toggle('active', idx === 1);
+  if(idx >= 2){
+    count.textContent = '1件';
+    list.innerHTML = '<div class="inbox-item"><div class="inbox-avatar">太</div><div class="inbox-text"><div class="inbox-subject">太郎（taro@example.ed.jp）</div><div class="inbox-preview">こんにちは — 新着メッセージ</div></div><div class="inbox-date">たった今</div></div>';
+  } else {
+    count.textContent = '';
+    list.innerHTML = '<div class="inbox-empty-wrap"><div class="inbox-empty-ico">📨</div><p class="inbox-empty-text">新着メールはまだありません</p></div>';
+  }
+}
+
+/* ========== ENGINE ========== */
+function makeEngine(opts){
+  let idx = 0;
+  let autoTimer = null;
+  let rafId = null;
+
+  const geom = opts.kind==='web' ? webEdgeGeom : mailEdgeGeom;
+  const accentClass = opts.kind==='mail' ? 'm' : 'a';
+
+  function nodeIds(kind){
+    return kind==='web'
+      ? ['web-node-browser','web-node-dns','web-node-webserver']
+      : ['mail-node-sender','mail-node-sendsv','mail-node-recvsv','mail-node-receiver'];
+  }
+  function edgeIds(kind){
+    return kind==='web' ? ['web-edge-0','web-edge-1'] : ['mail-edge-0','mail-edge-1','mail-edge-2'];
+  }
+  function labelIds(kind){
+    return kind==='web' ? ['web-label-0','web-label-1'] : ['mail-label-0','mail-label-1','mail-label-2'];
+  }
+  function boxOf(kind,nodeKey){
+    const map = kind==='web'
+      ? {browser:'web-node-browser',dns:'web-node-dns',webserver:'web-node-webserver'}
+      : {sender:'mail-node-sender',sendsv:'mail-node-sendsv',recvsv:'mail-node-recvsv',receiver:'mail-node-receiver'};
+    return document.querySelector('#'+map[nodeKey]+' .node-box');
+  }
+  function icoOf(kind,nodeKey){
+    const map = kind==='web'
+      ? {browser:'web-node-browser',dns:'web-node-dns',webserver:'web-node-webserver'}
+      : {sender:'mail-node-sender',sendsv:'mail-node-sendsv',recvsv:'mail-node-recvsv',receiver:'mail-node-receiver'};
+    return document.querySelector('#'+map[nodeKey]+' .node-ico');
+  }
+  function bump(el, cls){
+    if(!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth; // reflow で再生させる
+    el.classList.add(cls);
+  }
+  function spawnRing(kind, pt){
+    const fx = document.getElementById(kind+'-fx');
+    const ring = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    ring.setAttribute('cx', pt.x); ring.setAttribute('cy', pt.y); ring.setAttribute('r','4');
+    ring.setAttribute('class','ring '+accentClass);
+    fx.appendChild(ring);
+    ring.addEventListener('animationend', ()=>ring.remove());
+  }
+  function spawnSparkles(kind, pt){
+    const fx = document.getElementById(kind+'-fx');
+    const emojis = ['✨','🎉','⭐'];
+    for(let i=0;i<6;i++){
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      const ang = (Math.PI*2*i)/6 + Math.random()*0.5;
+      const dist = 36 + Math.random()*22;
+      t.setAttribute('x', pt.x); t.setAttribute('y', pt.y);
+      t.setAttribute('class','sparkle');
+      t.style.setProperty('--dx', (Math.cos(ang)*dist).toFixed(1)+'px');
+      t.style.setProperty('--dy', (Math.sin(ang)*dist - 18).toFixed(1)+'px');
+      t.style.setProperty('--rot', (Math.random()*60-30).toFixed(0)+'deg');
+      t.textContent = emojis[i%emojis.length];
+      fx.appendChild(t);
+      t.addEventListener('animationend', ()=>t.remove());
+    }
+  }
+
+  function animatePacket(kind, p0, c, p1, onDone){
+    const packet = document.getElementById(kind+'-packet');
+    const dur = 950;
+    const start = performance.now();
+    let lastTrail = 0;
+    if(rafId) cancelAnimationFrame(rafId);
+
+    function frame(now){
+      const t = Math.min(1, (now-start)/dur);
+      const et = t < 0.92 ? t/0.92 : 1;
+      const easedMove = t < 0.92 ? et : 1;
+      const pos = bezierPoint(p0,c,p1, Math.min(1,easedMove));
+      let ox=0, oy=0;
+      if(t>=0.92){
+        const bt = (t-0.92)/0.08;
+        const ob = easeOutBack(bt);
+        ox = (ob-1)*6; oy=(ob-1)*6;
+      }
+      packet.setAttribute('transform', `translate(${pos.x+ox},${pos.y+oy})`);
+
+      if(now-lastTrail > 55 && t < 0.9){
+        lastTrail = now;
+        const fx = document.getElementById(kind+'-fx');
+        const tr = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        tr.setAttribute('cx', pos.x); tr.setAttribute('cy', pos.y); tr.setAttribute('r','7');
+        tr.setAttribute('class','trail '+accentClass);
+        fx.appendChild(tr);
+        let op = .5;
+        const fade=setInterval(()=>{
+          op -= .08;
+          if(op<=0){ clearInterval(fade); tr.remove(); }
+          else tr.setAttribute('opacity', op.toFixed(2));
+        }, 30);
+      }
+
+      if(t < 1){
+        rafId = requestAnimationFrame(frame);
+      } else {
+        onDone && onDone();
+      }
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function render(prevIdx){
+    const step = opts.steps[idx];
+    const kind = opts.kind;
+    const mailCls = kind==='mail' ? ['mail'] : [];
+
+    nodeIds(kind).forEach(id=>{
+      const box = document.querySelector('#'+id+' .node-box');
+      if(box) box.classList.remove('active','mail');
+    });
+    edgeIds(kind).forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.classList.remove('active','mail');
+    });
+    labelIds(kind).forEach((id)=>{
+      const el = document.getElementById(id);
+      if(el) el.classList.remove('active','mail');
+    });
+
+    const fromBox = boxOf(kind, step.from);
+    const toBox = boxOf(kind, step.to);
+    if(fromBox) fromBox.classList.add('active', ...mailCls);
+    if(toBox) toBox.classList.add('active', ...mailCls);
+    bump(icoOf(kind, step.from), 'bump');
+
+    const packet = document.getElementById(kind+'-packet');
+    const packetText = document.getElementById(kind+'-packet-text');
+    packetText.textContent = step.icon;
+
+    if(step.edge >= 0){
+      const g = geom[step.edge];
+      const forward = (step.from === g.fromKey);
+      const p0 = forward ? g.p0 : g.p1;
+      const p1 = forward ? g.p1 : g.p0;
+      const c = g.c;
+
+      const edgeEl = document.getElementById((kind==='web'?'web-edge-':'mail-edge-')+step.edge);
+      const labelEl = document.getElementById((kind==='web'?'web-label-':'mail-label-')+step.edge);
+      if(edgeEl) edgeEl.classList.add('active', ...mailCls);
+      if(labelEl) labelEl.classList.add('active', ...mailCls);
+
+      packet.setAttribute('transform', `translate(${p0.x},${p0.y})`);
+      packet.classList.add('show');
+
+      animatePacket(kind, p0, c, p1, ()=>{
+        bump(icoOf(kind, step.to), 'bump');
+        spawnRing(kind, p1);
+      });
+    } else {
+      if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+      packet.classList.remove('show');
+    }
+
+    const inner = document.getElementById(opts.prefix+'CapInner');
+    const badge = document.getElementById(opts.prefix+'StepBadge');
+    const applyText = ()=>{
+      document.getElementById(opts.prefix+'StepMain').textContent = step.main;
+      document.getElementById(opts.prefix+'StepSub').textContent = step.sub;
+      badge.textContent = step.label;
+      inner.classList.remove('cap-hide');
+      bump(badge, 'bump');
+    };
+    if(prevIdx === undefined || prevIdx === idx){
+      applyText();
+    } else {
+      inner.classList.add('cap-hide');
+      setTimeout(applyText, 160);
+    }
+
+    const list = document.getElementById(opts.prefix+'StepList');
+    list.innerHTML = '';
+    opts.steps.forEach((s,i)=>{
+      const li = document.createElement('li');
+      li.className = (i===idx? 'current'+(kind==='mail'?' mail':'') : (i<idx? 'done':''));
+      li.innerHTML = `<span class="check">${i<idx?'✓':''}</span><span class="n">${s.label}</span><span>${s.main}</span>`;
+      list.appendChild(li);
+    });
+
+    const dots = document.getElementById(opts.prefix+'Dots');
+    dots.innerHTML = opts.steps.map((_,i)=>`<span class="${i===idx?'on'+(kind==='mail'?' mail':''):''}"></span>`).join('');
+
+    document.getElementById(opts.prefix+'Prev').disabled = (idx===0);
+    document.getElementById(opts.prefix+'Next').disabled = (idx===opts.steps.length-1);
+
+    document.querySelectorAll('#kwGrid .kw').forEach(k=>k.classList.remove('lit'));
+    (step.kw||[]).forEach(k=>{
+      const el = document.querySelector(`#kwGrid .kw[data-k="${k}"]`);
+      if(el) el.classList.add('lit');
+    });
+
+    if(kind==='web') updateWebDevice(idx); else updateMailDevice(idx);
+  }
+
+  function step(delta){
+    stopAuto();
+    const prev = idx;
+    idx = Math.max(0, Math.min(opts.steps.length-1, idx+delta));
+    render(prev);
+  }
+  function reset(){
+    stopAuto();
+    const prev = idx;
+    idx = 0;
+    render(prev);
+  }
+  function toggleAuto(){
+    const btn = document.getElementById(opts.prefix+'Play');
+    if(autoTimer){
+      stopAuto();
+    } else {
+      if(idx === opts.steps.length-1){ idx = 0; render(); }
+      btn.textContent = '❚❚ 停止';
+      autoTimer = setInterval(()=>{
+        if(idx < opts.steps.length-1){
+          const prev = idx; idx++; render(prev);
+        } else {
+          stopAuto();
+        }
+      }, 1850);
+    }
+  }
+  function stopAuto(){
+    if(autoTimer){ clearInterval(autoTimer); autoTimer = null; }
+    const btn = document.getElementById(opts.prefix+'Play');
+    if(btn) btn.textContent = '▶ 自動再生';
+  }
+
+  render();
+  return { step, reset, toggleAuto };
+}
+
+const webEngine = makeEngine({ steps: webSteps, kind:'web', prefix:'web' });
+const mailEngine = makeEngine({ steps: mailSteps, kind:'mail', prefix:'mail' });
+
+function webStep(d){ webEngine.step(d); }
+function webReset(){ webEngine.reset(); }
+function webToggleAuto(){ webEngine.toggleAuto(); }
+
+function mailStep(d){ mailEngine.step(d); }
+function mailReset(){ mailEngine.reset(); }
+function mailToggleAuto(){ mailEngine.toggleAuto(); }
+
+
+</script>
+</body>
+</html>

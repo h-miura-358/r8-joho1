@@ -55,12 +55,16 @@
             },
             // 9. 待ち行列シミュレーター（基礎編／実践編）
             queue: {
-                basic: 'https://h-miura-358.github.io/r8-joho1/queue_sim_basic.html', // 基礎編のURL。空の場合は自動的にグレースケール（無効化）になります
-                practice: 'https://h-miura-358.github.io/r8-joho1/queue_sim_practice.html' // 実践編のURL
+                basic: 'https://h-miura-358.github.io/r8-joho1/queue_sim_basic.html',
+                practice: 'https://h-miura-358.github.io/r8-joho1/queue_sim_practice.html'
             },
             // 10. ネットワーク通信シミュレーター
             network: {
-                tool: 'https://h-miura-358.github.io/r8-joho1/network_sim.html' // ネットワーク通信シミュレーターのURL
+                tool: 'https://h-miura-358.github.io/r8-joho1/network_sim.html'
+            },
+            // 11. インターネットのサービス（Web閲覧・メール送受信アニメーション）
+            internet_service: {
+                tool: '' // インターネットのサービスのURL。公開先にアップロード後、ここにURLを入れてください
             }
         };
 
@@ -417,7 +421,16 @@
                         </div>
                     </div>
                 </div>
-                <div class="card-cell"></div>
+                <div class="card-cell">
+                    <div class="card">
+                        <span class="card-tag tag-tech">通信・サービス</span>
+                        <h2>Webとメールの通信のしくみ</h2>
+                        <p>Webページを見るときのDNS・Webサーバとの通信や、SMTP・POP/IMAPによる電子メールの送受信の流れを、ステップごとに再生して確認できるアニメーションです。</p>
+                        <div class="btn-container">
+                            <div class="btn-cell" style="width:100%; padding:0;"><a href="#" id="internet_service-tool" class="btn btn-tool">💻 体験ツール</a></div>
+                        </div>
+                    </div>
+                </div>
             </div>
             <!-- 今後、ネットワーク分野のコンテンツカードをここに追加してください -->
         </div>
