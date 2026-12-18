@@ -123,7 +123,6 @@
   th { background: #4a90e2; color: white; padding: 10px 14px; text-align: center; }
   td { padding: 10px 14px; border-bottom: 1px solid #ddd; text-align: center; }
   tr:nth-child(even) td { background: #f0f7ff; }
-  tr.active-layer td { background:#fff3cd !important; font-weight:bold; }
   @media (max-width: 700px) { .three-col { grid-template-columns: 1fr !important; } }
 
   /* ---- shared diagram (routing block) ---- */
@@ -194,7 +193,7 @@
     text-align:center; line-height:1.4; box-shadow:0 2px 4px rgba(0,0,0,.2); z-index:2;
   }
   .packet.retrans { background:#e67e22; }
-  .packet.lost { background:#e74c3c; opacity:0; }
+  .packet.lost { background:#e74c3c; opacity:0; transition:opacity 0.7s ease; }
 
   .tray-area { display:flex; gap:10px; flex-wrap:wrap; min-height:54px; align-items:center;
     background:#fbfcfe; border:1px dashed #cfd8e3; border-radius:8px; padding:10px; margin-bottom:10px; }
@@ -224,12 +223,17 @@
 
   /* ---- encapsulation block ---- */
   .enc-stage-area { background:#fbfcfe; border:1px solid #ddd; border-radius:10px; padding:28px 16px 16px; margin-bottom:0; }
-  .enc-packet-row { display:flex; align-items:center; justify-content:center; min-height:60px; margin-bottom:18px; }
+  .enc-packet-row { display:flex; align-items:center; justify-content:center; min-height:60px; margin-bottom:18px; gap:14px; flex-wrap:wrap; }
+  .enc-packet-row.stacked { flex-direction:column; flex-wrap:nowrap; gap:10px; }
   .enc-packet { display:flex; align-items:stretch; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .enc-packet.compact .enc-chip { width:86px; flex:0 0 86px; padding:6px 4px; }
+  .enc-packet.compact .enc-chip-main { font-size:10.5px; }
+  .enc-packet.compact .enc-chip-sub { font-size:9px; }
+  .enc-packet.compact .enc-data { padding:8px 10px; font-size:13px; }
   .enc-chip { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
     padding:8px 5px; color:white; width:134px; flex:0 0 134px; box-sizing:border-box; text-align:center; }
   .enc-chip-main { font-size:12px; font-weight:bold; line-height:1.2; white-space:nowrap; }
-  .enc-chip-sub { font-size:10px; font-weight:normal; line-height:1.2; opacity:.92; white-space:nowrap; }
+  .enc-chip-sub { font-size:10px; font-weight:normal; line-height:1.2; opacity:.92; white-space:normal; }
   .enc-chip.frame { background:#7f8c8d; }
   .enc-chip.ip { background:#e67e22; }
   .enc-chip.tcp { background:#4a90e2; }
@@ -237,15 +241,18 @@
     border:2px dashed #999; font-weight:bold; color:#333; font-size:15px; white-space:nowrap; }
   .enc-caption { background:#fffde7; border-left:5px solid #f9a825; padding:12px 16px; border-radius:8px; font-size:15px; color:#5a4600; margin-bottom:14px; min-height:24px; }
   .enc-transit { font-size:22px; text-align:center; padding:10px; color:#4a90e2; }
-  .enc-signal-view { border:1px solid #ddd; border-top:none; border-radius:0 0 10px 10px; background:#fbfcfe; padding:10px 16px 14px; margin-bottom:14px; text-align:center; }
-  .enc-binary-label { font-size:12.5px; color:#667; margin-bottom:4px; }
-  .enc-binary-text { font-family:monospace; font-size:13px; color:#2c3e9e; word-break:break-all; margin-bottom:8px; }
-  .enc-waveform { width:100%; max-width:460px; height:40px; display:block; margin:0 auto; }
-  .enc-layer-split { display:flex; gap:16px; align-items:flex-start; }
-  .enc-mini-table { flex:0 0 310px; width:310px; margin-bottom:0 !important; }
+  .enc-triple-layout { display:flex; gap:18px; align-items:flex-start; }
+  .enc-side { flex:1 1 0; min-width:0; display:flex; flex-direction:column; }
+  .enc-side-header { height:160px; }
+  .enc-side-title { margin:0 0 6px; font-size:15px; }
+  .enc-shared-controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; margin-bottom:18px; }
+  .enc-center { flex:0 0 230px; display:flex; flex-direction:column; }
+  .enc-mini-table { width:100%; margin-bottom:0 !important; }
   .enc-mini-table th, .enc-mini-table td { padding:6px 8px; font-size:13px; white-space:nowrap; }
-  .enc-stage-wrap { flex:0 0 630px; width:630px; }
-  @media (max-width:700px) { .enc-layer-split { flex-direction:column; } .enc-mini-table { width:100%; flex:1 1 auto; } .enc-stage-wrap { width:100%; flex:1 1 auto; } }
+  tr.active-send td, tr.active-recv td { background:#fff3cd !important; font-weight:bold; }
+  .enc-stage-area { height:240px; overflow:auto; box-sizing:border-box; }
+  .enc-table-wrap { height:240px; display:flex; align-items:center; }
+  @media (max-width:900px) { .enc-triple-layout { flex-direction:column; } .enc-center { width:100%; } .enc-side-header { height:auto; } .enc-table-wrap { height:auto; } }
 
 
   :root{
@@ -349,7 +356,7 @@
     <div class="toolbar">
       <button data-add="pc">＋ PC</button>
       <button data-add="server">＋ サーバー</button>
-      <button data-add="switch">＋ スイッチ</button>
+      <button data-add="switch">＋ スイッチングハブ</button>
       <button data-add="router">＋ ルーター</button>
       <button data-add="onu">＋ ONU</button>
       <button data-add="ap">＋ AP</button>
@@ -397,7 +404,7 @@
           <div class="legend">
             <span><i style="background:var(--pc)"></i>PC</span>
             <span><i style="background:var(--server)"></i>サーバー</span>
-            <span><i style="background:var(--switch)"></i>スイッチ</span>
+            <span><i style="background:var(--switch)"></i>スイッチングハブ</span>
             <span><i style="background:var(--router)"></i>ルーター</span>
             <span><i style="background:var(--onu)"></i>ONU</span>
             <span><i style="background:var(--ap)"></i>AP</span>
@@ -409,146 +416,79 @@
   </div>
 </div>
 
-<!-- ============================================================ -->
-  <!-- ① 送信・受信のしくみ -->
+    <!-- ============================================================ -->
+  <!-- ② 送信・受信のしくみ -->
   <!-- ============================================================ -->
   <div class="panel">
     <h2>② 送信・受信のしくみ</h2>
-    <p style="margin:0 0 14px; color:#555;">データは、送信するコンピュータの中で、いくつかの「階層」を1つずつ通りながら、宛先や制御のための情報を付け加えられていきます。受信側では、届いたデータから逆の順に、その情報が取り除かれていきます。</p>
+    <p style="margin:0 0 14px; color:#555;">データは、送信するコンピュータの中で、いくつかの「階層」を1つずつ通りながら、宛先や制御のための情報を付け加えられていきます。ネットワークインタフェース層まで進むと、実際のネットワークを通って受信側に届きます。受信側では、届いたデータから逆の順に、その情報が取り除かれていきます。</p>
 
     <div class="controls">
       <div class="control-group msg-field">
         <label for="encDataInput">送るデータ</label>
-        <input type="text" id="encDataInput" maxlength="20" value="こんにちは">
+        <input type="text" id="encDataInput" maxlength="20" value="こんにちは！">
+      </div>
+      <div class="check-field">
+        <input type="checkbox" id="encLossToggle">
+        <label for="encLossToggle">パケットロスと再送をシミュレートする</label>
       </div>
     </div>
-    <h3>📤 送信側の操作</h3>
-    <p style="margin:0 0 14px; color:#555;">「次へ」を押すたびに1つずつ階層を進め、宛先や番号などの情報が1つずつ付け加えられていく様子を確認しましょう。</p>
-    <div class="enc-caption" id="encSendCaption"></div>
-    <div class="enc-layer-split">
-      <table id="encLayerTableSend" class="enc-mini-table">
-        <thead><tr><th>層</th><th>名称</th></tr></thead>
-        <tbody>
-          <tr data-layer="4"><td>4</td><td>アプリケーション層</td></tr>
-          <tr data-layer="3"><td>3</td><td>トランスポート層</td></tr>
-          <tr data-layer="2"><td>2</td><td>インターネット層</td></tr>
-          <tr data-layer="1"><td>1</td><td>ネットワークインタフェース層</td></tr>
-        </tbody>
-      </table>
-      <div class="enc-stage-wrap">
-        <div class="enc-stage-area"><div class="enc-packet-row"><div class="enc-packet" id="encSendPacket"></div></div></div>
-        <div class="enc-signal-view">
-          <div class="enc-binary-label" id="encSendBinaryLabel"></div>
-          <div class="enc-binary-text" id="encSendBinaryText"></div>
-          <svg class="enc-waveform" id="encSendWaveform"></svg>
+    <div class="enc-shared-controls">
+      <button id="encPrevBtn" class="ghost">◀ 前へ</button>
+      <button id="encNextBtn">▶ 次へ</button>
+      <button id="encResetBtn" class="ghost">🔧 はじめから</button>
+    </div>
+    <div class="enc-triple-layout">
+      <div class="enc-side">
+        <div class="enc-side-header">
+          <h3 class="enc-side-title">📤 送信側</h3>
+          <div class="enc-caption" id="encSendCaption"></div>
+        </div>
+        <div class="enc-stage-area"><div class="enc-packet-row" id="encSendPacketRow"></div></div>
+      </div>
+
+      <div class="enc-center">
+        <div class="enc-side-header"></div>
+        <div class="enc-table-wrap">
+          <table id="encLayerTable" class="enc-mini-table">
+            <thead><tr><th>層</th><th>名称</th></tr></thead>
+            <tbody>
+              <tr data-layer="4"><td>4</td><td>アプリケーション層</td></tr>
+              <tr data-layer="3"><td>3</td><td>トランスポート層</td></tr>
+              <tr data-layer="2"><td>2</td><td>インターネット層</td></tr>
+              <tr data-layer="1"><td>1</td><td>ネットワークインタフェース層</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
-    </div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
-      <button id="encSendNextBtn">▶ 次へ</button>
-      <button id="encSendResetBtn" class="ghost">🔧 はじめから</button>
+
+      <div class="enc-side">
+        <div class="enc-side-header">
+          <h3 class="enc-side-title">📥 受信側</h3>
+          <div class="enc-caption" id="encRecvCaption"></div>
+        </div>
+        <div class="enc-stage-area"><div class="enc-packet-row" id="encRecvPacketRow"></div></div>
+      </div>
     </div>
 
-    <h3>📥 受信側の操作</h3>
-    <p style="margin:0 0 14px; color:#555;">ネットワークから届いた直後の状態からスタートします。「次へ」を押すたびに、付け加えられていた情報が外側から1つずつ外されていく様子を確認しましょう。</p>
-    <div class="enc-caption" id="encRecvCaption"></div>
-    <div class="enc-layer-split">
-      <table id="encLayerTableRecv" class="enc-mini-table">
-        <thead><tr><th>層</th><th>名称</th></tr></thead>
-        <tbody>
-          <tr data-layer="4"><td>4</td><td>アプリケーション層</td></tr>
-          <tr data-layer="3"><td>3</td><td>トランスポート層</td></tr>
-          <tr data-layer="2"><td>2</td><td>インターネット層</td></tr>
-          <tr data-layer="1"><td>1</td><td>ネットワークインタフェース層</td></tr>
-        </tbody>
-      </table>
-      <div class="enc-stage-wrap">
-        <div class="enc-stage-area"><div class="enc-packet-row"><div class="enc-packet" id="encRecvPacket"></div></div></div>
-        <div class="enc-signal-view">
-          <div class="enc-binary-label" id="encRecvBinaryLabel"></div>
-          <div class="enc-binary-text" id="encRecvBinaryText"></div>
-          <svg class="enc-waveform" id="encRecvWaveform"></svg>
-        </div>
+    <div class="enc-transit-area" id="encTransitArea" style="display:none;">
+      <div class="enc-caption">
+        <div id="encTransitCaption"></div>
+        <div class="log-area" id="encTransitLog" style="margin:10px 0 0; background:#fffffb; border:1px solid #f0e2b0;"></div>
       </div>
-    </div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
-      <button id="encRecvNextBtn">▶ 次へ</button>
-      <button id="encRecvResetBtn" class="ghost">🔧 はじめから</button>
+      <div class="network-area">
+        <div class="node-box"><div class="icon">💻</div>送信者</div>
+        <div class="track" id="encTrack"></div>
+        <div class="node-box"><div class="icon">🖥️</div>受信者</div>
+      </div>
     </div>
   </div>
 
   <!-- ============================================================ -->
-  <!-- ② パケットの分割・並べ替え・再送 -->
+  <!-- ③（発展） ルーティング -->
   <!-- ============================================================ -->
   <div class="panel">
-    <h2>③ パケットの分割・並べ替え・再送</h2>
-    <p style="margin:0 0 14px; color:#555;">大きなデータを送るとき、そのまま一気に送るのではなく、小さく分割してから送り、受信側で元通りに組み立て直しています。</p>
-
-    <div class="task-box">
-      <h3>📋 メッセージを送って、パケットが届く順番を観察しよう</h3>
-      <p style="margin:0;">好きなメッセージを入力し、①でパケットを作成、②で送信してみましょう。パケットに分割されてネットワークを流れていく様子と、届いた順番が送った順番と同じとは限らないことに注目してみましょう。</p>
-    </div>
-
-    <div class="controls">
-      <div class="control-group msg-field">
-        <label for="pkMsgInput">送るメッセージ</label>
-        <input type="text" id="pkMsgInput" maxlength="24" value="たろうさん、こんにちは！" placeholder="メッセージを入力">
-      </div>
-      <div class="control-group">
-        <label for="pkPacketSize">1パケットの文字数</label>
-        <select id="pkPacketSize">
-          <option value="2">2文字</option>
-          <option value="3" selected>3文字</option>
-          <option value="4">4文字</option>
-          <option value="5">5文字</option>
-        </select>
-      </div>
-      <div class="control-group">
-        <label for="pkSrcInput">送信元</label>
-        <input type="text" id="pkSrcInput" maxlength="10" value="PC-A" style="width:110px;">
-      </div>
-      <div class="control-group">
-        <label for="pkDstInput">宛先</label>
-        <input type="text" id="pkDstInput" maxlength="10" value="PC-B" style="width:110px;">
-      </div>
-    </div>
-
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
-      <button id="pkBuildBtn">① 📦 パケットを作成する</button>
-      <button id="pkSendBtn" disabled>② 📤 送信する</button>
-      <div class="check-field" style="padding-bottom:0;">
-        <input type="checkbox" id="pkLossToggle">
-        <label for="pkLossToggle">パケットロスと再送をシミュレートする</label>
-      </div>
-    </div>
-
-    <p style="margin:0 0 8px; font-weight:bold; color:#555;">📦 作成されたパケット</p>
-    <div class="packets-area" id="pkPacketsArea"><span style="color:#999; font-size:14px;">まだパケットが作成されていません</span></div>
-
-    <div class="network-area">
-      <div class="node-box"><div class="icon">💻</div>送信者<br><span style="white-space:nowrap;">（<span id="pkSrcLabel">PC-A</span>）</span></div>
-      <div class="track" id="pkTrack"></div>
-      <div class="node-box"><div class="icon">🖥️</div>受信者<br><span style="white-space:nowrap;">（<span id="pkDstLabel">PC-B</span>）</span></div>
-    </div>
-
-    <div class="log-area" id="pkLogArea">「①パケットを作成する」から始めましょう。</div>
-
-    <p style="margin:0 0 8px; font-weight:bold; color:#555;">📥 受信トレイ（届いた順）</p>
-    <div class="tray-area" id="pkTrayArea"><span style="color:#999; font-size:14px;">まだパケットが届いていません</span></div>
-
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-      <button id="pkReassembleBtn" disabled>③ 🔀 並べ替えて元のメッセージを復元する</button>
-    </div>
-
-    <div class="result-box" id="pkResultBox"></div>
-
-  </div>
-
-  <!-- ============================================================ -->
-  <!-- ③ ルーティング（発展） -->
-  <!-- ============================================================ -->
-  <div class="panel">
-    <h2>④（発展）ルーティング</h2>
+    <h2>③（発展）ルーティング</h2>
     <p style="margin:0 0 14px; color:#555;">ルーターは、届いたパケットの「宛先」を見て、自分のルーティングテーブルを確認し、次にどのルーターへ転送するかを1つずつ判断しています。この「次のルーターへ転送する」1回分を「1ホップ」と数えます。</p>
 
     <div class="task-box">
@@ -615,11 +555,11 @@
 
 <div id="s3_app">
   <div class="panel">
-    <h2>⑤（発展）ネットワークトラブルを改善しよう</h2>
+    <h2>④（発展）ネットワークトラブルを改善しよう</h2>
     <div class="toolbar">
       <button data-add="pc">＋ PC</button>
       <button data-add="server">＋ サーバー</button>
-      <button data-add="switch">＋ スイッチ</button>
+      <button data-add="switch">＋ スイッチングハブ</button>
       <button data-add="router">＋ ルーター</button>
       <button data-add="onu">＋ ONU</button>
       <button data-add="ap">＋ AP</button>
@@ -664,12 +604,12 @@
           <div class="legend">
             <span><i style="background:var(--pc)"></i>PC</span>
             <span><i style="background:var(--server)"></i>サーバー</span>
-            <span><i style="background:var(--switch)"></i>スイッチ</span>
+            <span><i style="background:var(--switch)"></i>スイッチングハブ</span>
             <span><i style="background:var(--router)"></i>ルーター</span>
             <span><i style="background:var(--onu)"></i>ONU</span>
             <span><i style="background:var(--ap)"></i>AP</span>
           </div>
-          <small class="note">スイッチ・ONU・アクセスポイントは配線をまとめる／中継するだけの機器なので設定はありません。ルーターは最大4つのポートを持ち、ポートごとに別々のネットワークに所属できます（ポートの小さな丸をクリック）。</small>
+          <small class="note">スイッチングハブ・ONU・アクセスポイントは配線をまとめる／中継するだけの機器なので設定はありません。ルーターは最大4つのポートを持ち、ポートごとに別々のネットワークに所属できます（ポートの小さな丸をクリック）。</small>
         </div>
       </aside>
     </main>
@@ -704,26 +644,26 @@
   const HINTS = {
     m1: [
       '図をよく見て、ケーブルがつながっていない場所がないか探してみましょう。',
-      'PCと、その右どなりのスイッチの間に注目してください。',
-      'PCと1つ目のスイッチの間にケーブルがありません。「ケーブル接続モード」にして、PCの丸とスイッチの丸をつないでみましょう。'
+      'PCと、その右どなりのスイッチングハブの間に注目してください。',
+      'PCと1つ目のスイッチングハブの間にケーブルがありません。「ケーブル接続モード」にして、PCの丸とスイッチングハブの丸をつないでみましょう。'
     ],
     m2: [
       'まずは「ケーブル接続モード」にして、ONU（🌐）に何をつなぐべきか考えてみましょう。ONUの相手は、いつも同じ種類の機器です。',
-      'ONUには必ずルーター（📡）をつなぎます。ルーターには「WAN」と書かれたポートが1つだけあり、ONUはそこにつなぎます。そのあと、残りの「LAN」ポートから他の機器へ配線を伸ばしていきましょう。ポートが足りないときは、スイッチ（🔀）で分岐できます。',
-      '正しい順番は「ONU → ルーターのWANポート → ルーターのLANポート → スイッチ → PC・アクセスポイント」です。ルーターのLANポートとスイッチの間を1本つなぎ、スイッチからPC2台とアクセスポイントへ、それぞれケーブルを伸ばしましょう。'
+      'ONUには必ずルーター（📡）をつなぎます。ルーターには「WAN」と書かれたポートが1つだけあり、ONUはそこにつなぎます。そのあと、残りの「LAN」ポートから他の機器へ配線を伸ばしていきましょう。ポートが足りないときは、スイッチングハブ（🔀）で分岐できます。',
+      '正しい順番は「ONU → ルーターのWANポート → ルーターのLANポート → スイッチングハブ → PC・アクセスポイント」です。ルーターのLANポートとスイッチングハブの間を1本つなぎ、スイッチングハブからPC2台とアクセスポイントへ、それぞれケーブルを伸ばしましょう。'
     ],
     m3: [
       '図をよく見て、ケーブルがつながっていない場所がないか探してみましょう。',
-      '2つ目のスイッチと、サーバーの間に注目してください。',
-      '2つ目のスイッチとサーバーの間にケーブルがありません。「ケーブル接続モード」にして、スイッチの丸とサーバーの丸をつないでみましょう。'
+      '2つ目のスイッチングハブと、サーバーの間に注目してください。',
+      '2つ目のスイッチングハブとサーバーの間にケーブルがありません。「ケーブル接続モード」にして、スイッチングハブの丸とサーバーの丸をつないでみましょう。'
     ]
   };
 
   const CANVAS_W = 900, CANVAS_H = 560;
   const SIZE = {pc:{w:100,h:80}, server:{w:100,h:80}, switch:{w:100,h:80}, router:{w:100,h:80}, onu:{w:100,h:80}, ap:{w:100,h:80}};
   const ICONS = {pc:'🖥️', server:'🗄️', switch:'🔀', router:'📡', onu:'🌐', ap:'📶'};
-  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
-  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチ・ルーターは複数ポートを持つ
+  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチングハブ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
+  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチングハブ・ルーターは複数ポートを持つ
   const PORTS_COUNT = {pc:1, server:1, switch:4, router:4, onu:1, ap:1};
   // ルーターのポート0は「WANポート」(ONU・回線側)、残りは「LANポート」(家庭内側)。
   // 多くのルーターはポート数4(WAN+LAN×3)だが、機器(d.portsCount)ごとに
@@ -886,7 +826,7 @@
         } else if(d.type==='pc' || d.type==='server'){
           dot.title = 'ポート: '+(d.ip || '未設定');
         } else {
-          dot.title = 'ポート'+(pi+1)+'（スイッチは全ポートが同じネットワークになります）';
+          dot.title = 'ポート'+(pi+1)+'（スイッチングハブは全ポートが同じネットワークになります）';
         }
         if(state.pendingPort && state.pendingPort.deviceId===d.id && state.pendingPort.port===pi){
           dot.classList.add('pending');
@@ -1027,8 +967,19 @@
     }
   }
 
+  function portHasCable(deviceId, port){
+    return state.cables.some(c =>
+      (c.a.deviceId===deviceId && c.a.port===port) ||
+      (c.b.deviceId===deviceId && c.b.port===port)
+    );
+  }
+
   function onPortClick(deviceId, port){
     if(state.mode==='cable'){
+      if(portHasCable(deviceId, port)){
+        alert('このポートにはすでにケーブルが接続されています。\n別のケーブルをつなぐには、先に削除モードで一度取り外してください。');
+        return;
+      }
       if(!state.pendingPort){
         state.pendingPort = {deviceId, port};
         render();
@@ -1054,12 +1005,12 @@
     if(!dev){ state.selected=null; panel.innerHTML=''; return; }
 
     if(dev.type==='switch'){
-      panel.innerHTML = '<div class="devtitle">🔀 スイッチ</div><p class="hint">スイッチには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
+      panel.innerHTML = '<div class="devtitle">🔀 スイッチングハブ</div><p class="hint">スイッチングハブには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
       return;
     }
 
     if(dev.type==='ap'){
-      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチやルーターとつなぎます。</p>';
+      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチングハブやルーターとつなぎます。</p>';
       return;
     }
 
@@ -1278,7 +1229,7 @@
       const otherPort = onuIsA ? onuCable.b.port : onuCable.a.port;
       const otherDev = state.devices.find(d=>d.id===otherId);
       if(!otherDev || otherDev.type!=='router'){
-        ng('ONUのつなぎ先', 'ONU（回線終端装置）には、必ずルーターを直接つなぎます。ONUにスイッチやPC・APなどを直接つなぐことはできません。', [onu.id, otherDev?otherDev.id:null].filter(Boolean));
+        ng('ONUのつなぎ先', 'ONU（回線終端装置）には、必ずルーターを直接つなぎます。ONUにスイッチングハブやPC・APなどを直接つなぐことはできません。', [onu.id, otherDev?otherDev.id:null].filter(Boolean));
         return finish(false);
       }
       if(otherPort !== WAN_PORT){
@@ -1347,7 +1298,7 @@
       loadBuildMission();
       return;
     }
-    // お題1・3は同じ構成(PC-スイッチ-ルーター-スイッチ-サーバー)。
+    // お題1・3は同じ構成(PC-スイッチングハブ-ルーター-スイッチングハブ-サーバー)。
     // 違うのは、3か所ある配線のうちどこが1本抜けているか、という点だけ。
     const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
     const sw1 = newDevice('switch', 220, 120);
@@ -1364,10 +1315,10 @@
     const linkSwSv = {id:'c'+(state.nextId++), a:{deviceId:sw2.id,port:1}, b:{deviceId:sv1.id,port:0}};
 
     if(key==='m1'){
-      state.cables.push(linkSwRt, linkRtSw, linkSwSv); // PC-スイッチ間が「ない」
+      state.cables.push(linkSwRt, linkRtSw, linkSwSv); // PC-スイッチングハブ間が「ない」
       showMissionNote('PC → サーバー 間で通信診断をしてみましょう。どこかの配線が1本足りません。見つけて、つないでみましょう。');
     } else if(key==='m3'){
-      state.cables.push(linkPcSw, linkSwRt, linkRtSw); // スイッチ-サーバー間が「ない」
+      state.cables.push(linkPcSw, linkSwRt, linkRtSw); // スイッチングハブ-サーバー間が「ない」
       showMissionNote('PC → サーバー 間で通信診断をしてみましょう。どこかの配線が1本足りません。見つけて、つないでみましょう。');
     }
     setTimeout(()=>{ document.getElementById('srcSelect').value=pc1.id; document.getElementById('dstSelect').value=sv1.id; },0);
@@ -1385,20 +1336,22 @@
     // 「すべての機器がつながっているか」「ONUの相手は必ずルーターか」という
     // 配線の構造だけで正解・不正解を判定する。
     // 機器の配置はわざとバラバラにし、見た目の並びから正解の順番が分からないようにする。
-    const onu = newDevice('onu', 50, 260);
-    // 家庭用ルーターのLANポートは内部で1つのスイッチにまとめられており、
+    // 画面を横スクロールしなくても全機器が見えるよう、横幅480px程度に収めて配置する
+    // （縦横に散らし、見た目の並び順から正解の配線順がわからないようにする意図は維持）
+    const onu = newDevice('onu', 30, 300);
+    // 家庭用ルーターのLANポートは内部で1つのスイッチングハブにまとめられており、
     // すべてのLANポートは同じ1つのネットワークに属する。ここではLANが1つで
     // 足りるため、WAN+LAN×1の2ポート構成にして見た目をシンプルにしている。
     // (m1/m3のルーターは「ポートごとに別ネットワーク」の4ポートモデルのまま)
-    const rt1 = newDevice('router', 300, 40, 2);
-    const sw1 = newDevice('switch', 560, 320);
-    const pc1 = newDevice('pc', 770, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
-    const pc2 = newDevice('pc', 770, 420); pc2.ip='192.168.1.20'; pc2.mask='255.255.255.0'; pc2.gateway='192.168.1.1';
-    const ap1 = newDevice('ap', 300, 420);
+    const rt1 = newDevice('router', 220, 40, 2);
+    const sw1 = newDevice('switch', 220, 300);
+    const pc1 = newDevice('pc', 380, 150); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
+    const pc2 = newDevice('pc', 380, 400); pc2.ip='192.168.1.20'; pc2.mask='255.255.255.0'; pc2.gateway='192.168.1.1';
+    const ap1 = newDevice('ap', 30, 60);
     state.devices.push(onu, rt1, sw1, pc1, pc2, ap1);
     // ケーブルは1本もない状態からスタート
 
-    showMissionNote('ここにある機器をすべて使って、家庭内ネットワークを組み立てましょう。ONU（回線終端装置）からスタートし、ルーターの「WANポート」につないでください。そこから先、PC2台とアクセスポイントがインターネットにつながるように配線してください。ポート数が足りないときは、スイッチで増やせます。');
+    showMissionNote('ここにある機器をすべて使って、家庭内ネットワークを組み立てましょう。ONU（回線終端装置）からスタートし、ルーターの「WANポート」につないでください。そこから先、PC2台とアクセスポイントがインターネットにつながるように配線してください。ポート数が足りないときは、スイッチングハブで増やせます。');
 
     state.currentMission = 'm2';
     state.hintStage = 0;
@@ -1458,69 +1411,32 @@
 (function(){
   "use strict";
   const dataInput = document.getElementById('encDataInput');
-  const sendLayerRows = document.querySelectorAll('#encLayerTableSend tbody tr');
-  const recvLayerRows = document.querySelectorAll('#encLayerTableRecv tbody tr');
-  const sendBinaryLabel = document.getElementById('encSendBinaryLabel');
-  const sendBinaryText = document.getElementById('encSendBinaryText');
-  const sendWaveform = document.getElementById('encSendWaveform');
-  const recvBinaryLabel = document.getElementById('encRecvBinaryLabel');
-  const recvBinaryText = document.getElementById('encRecvBinaryText');
-  const recvWaveform = document.getElementById('encRecvWaveform');
+  const layerRows = document.querySelectorAll('#encLayerTable tbody tr');
+  const sendPacketRow = document.getElementById('encSendPacketRow');
+  const recvPacketRow = document.getElementById('encRecvPacketRow');
 
-  const MAX_BYTES = 6; // 波形・2進数表示は長くなりすぎないよう先頭数バイトのみ
+  const DEFAULT_MSG = 'こんにちは！';
+  const SPLIT_SIZE = 2; // トランスポート層以降は、この文字数ごとにパケットへ分割する
 
-  function toBinaryInfo(str){
-    const bytes = Array.from(new TextEncoder().encode(str || ''));
-    const shown = bytes.slice(0, MAX_BYTES);
-    const byteStrs = shown.map(b => b.toString(2).padStart(8,'0'));
-    return {
-      bitsStr: byteStrs.join(''),
-      text: byteStrs.join(' ') + (bytes.length > MAX_BYTES ? ' …' : '')
-    };
-  }
-
-  function renderWaveform(bitsStr, waveformEl){
-    const bits = bitsStr.split('').map(Number);
-    if(bits.length === 0){ waveformEl.innerHTML=''; return; }
-    const w = 460, h = 40, hi = 8, lo = 32;
-    const stepW = w / bits.length;
-    let x = 0;
-    let d = `M0,${bits[0] ? hi : lo} `;
-    bits.forEach(b => {
-      const y = b ? hi : lo;
-      d += `L${x},${y} `;
-      x += stepW;
-      d += `L${x},${y} `;
-    });
-    waveformEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    waveformEl.innerHTML = `<path d="${d}" fill="none" stroke="#4a90e2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-  }
-
-  // layer1（ネットワークインタフェース層＝電気信号での通信）は波形のみ、
-  // layer2〜4（コンピュータ内部での処理）は2進数のみを表示する
-  function renderSignalView(data, layer, labelEl, textEl, waveformEl){
-    const { bitsStr, text } = toBinaryInfo(data);
-    if(layer === 1){
-      labelEl.textContent = '📡 電気信号として、この波形でネットワークを流れます…';
-      textEl.style.display = 'none';
-      waveformEl.style.display = '';
-      renderWaveform(bitsStr, waveformEl);
-    } else {
-      labelEl.textContent = '💡 コンピュータの中では、2進数（0と1の並び）として処理されています…';
-      textEl.style.display = '';
-      textEl.textContent = text;
-      waveformEl.style.display = 'none';
-      waveformEl.innerHTML = '';
+  function splitMessage(str, size){
+    const chars = Array.from(str || '');
+    if(chars.length === 0) return [''];
+    const chunks = [];
+    for(let i=0; i<chars.length; i+=size){
+      chunks.push(chars.slice(i, i+size).join(''));
     }
+    return chunks;
   }
+
   const CHIP_INFO = {
     tcp:   { main:'順番確認の番号', sub:'（TCP）', cls:'tcp' },
     ip:    { main:'宛先IPアドレス', sub:'（IP）',  cls:'ip' },
-    frame: { main:'電気信号に変換', sub:'（イーサネット/Wi-Fi）', cls:'frame' }
+    frame: { main:'宛先MACアドレス', sub:'（イーサネット/Wi-Fi）', cls:'frame' }
   };
 
-  function renderPacket(packetEl, data, chips){
-    packetEl.innerHTML = '';
+  function buildPacketEl(data, chips, seqInfo, compact){
+    const packetEl = document.createElement('div');
+    packetEl.className = 'enc-packet' + (compact ? ' compact' : '');
     chips.forEach(key => {
       const info = CHIP_INFO[key];
       const chip = document.createElement('div');
@@ -1530,7 +1446,7 @@
       mainEl.textContent = info.main;
       const subEl = document.createElement('div');
       subEl.className = 'enc-chip-sub';
-      subEl.textContent = info.sub;
+      subEl.textContent = (key === 'tcp' && seqInfo) ? `${info.sub} ${seqInfo.index}/${seqInfo.total}番目` : info.sub;
       chip.appendChild(mainEl);
       chip.appendChild(subEl);
       packetEl.appendChild(chip);
@@ -1539,72 +1455,258 @@
     dataBox.className = 'enc-data';
     dataBox.textContent = data;
     packetEl.appendChild(dataBox);
+    return packetEl;
   }
 
-  function highlightLayer(rows, layer){
-    rows.forEach(tr => {
-      tr.classList.toggle('active-layer', Number(tr.dataset.layer) === layer);
+  // segments: 表示する順番のデータ配列。seqNumbers を渡すと、各要素の「元の番号」をラベルに使う
+  // （届いた順に並べ替えて表示していても、ラベルは元の番号のままにするため）
+  function renderPacketRow(rowEl, segments, chips, seqNumbers, forceCompact, totalOverride){
+    rowEl.innerHTML = '';
+    const total = totalOverride || segments.length;
+    // 3つの情報（MAC/IP/TCP）が並ぶ層は、1個だけでも枠の幅に収まらないため、常にコンパクト表示にする
+    const compact = forceCompact !== undefined ? forceCompact : (segments.length > 1 || chips.length >= 3);
+    const showOrdinal = total > 1;
+    rowEl.classList.toggle('stacked', compact);
+    segments.forEach((seg, i) => {
+      const seqInfo = showOrdinal ? { index: (seqNumbers ? seqNumbers[i] : i+1), total } : null;
+      rowEl.appendChild(buildPacketEl(seg, chips, seqInfo, compact));
+    });
+  }
+
+  function updateLayerIndicator(side, layer){
+    layerRows.forEach(tr => {
+      const active = Number(tr.dataset.layer) === layer;
+      tr.classList.toggle('active-' + side, active);
     });
   }
 
   // ---- 送信側：データに宛先や番号などの情報が1つずつ付け加えられていく ----
   const SEND_STEPS = [
-    { layer:4, caption:'アプリケーション層で、送りたいデータが用意されました。', chips:[] },
-    { layer:3, caption:'トランスポート層（TCP）で、順番を確認するための番号を付けます。', chips:['tcp'] },
-    { layer:2, caption:'インターネット層（IP）で、どこに届けるかを示す「宛先IPアドレス」を付けます。', chips:['ip','tcp'] },
-    { layer:1, caption:'ネットワークインタフェース層で、電気信号（下の波形）に変換して、ネットワークへ送り出します。', chips:['frame','ip','tcp'] }
+    { layer:4, chips:[],                   caption:()=> 'アプリケーション層で、送りたいデータが用意されました。' },
+    { layer:3, chips:['tcp'],              caption:(n)=> `トランスポート層（TCP）で、データを${n}つに分割し、それぞれに順番を確認するための番号を付けます。` },
+    { layer:2, chips:['ip','tcp'],         caption:(n)=> `インターネット層（IP）で、分割された${n}つのパケットそれぞれに、宛先IPアドレスを付けます。` },
+    { layer:1, chips:['frame','ip','tcp'], caption:(n)=> `ネットワークインタフェース層で、${n}つのパケットそれぞれに、宛先MACアドレスを付けて、ネットワークへ送り出します。` }
   ];
-  const sendCaption = document.getElementById('encSendCaption');
-  const sendPacket = document.getElementById('encSendPacket');
-  const sendNextBtn = document.getElementById('encSendNextBtn');
-  const sendResetBtn = document.getElementById('encSendResetBtn');
-  let sendIdx = 0;
-
-  function renderSend(){
-    const step = SEND_STEPS[sendIdx];
-    const data = (dataInput.value || '').trim() || 'こんにちは';
-    sendCaption.textContent = step.caption;
-    highlightLayer(sendLayerRows, step.layer);
-    renderPacket(sendPacket, data, step.chips);
-    renderSignalView(data, step.layer, sendBinaryLabel, sendBinaryText, sendWaveform);
-    sendNextBtn.disabled = sendIdx >= SEND_STEPS.length - 1;
-  }
-  sendNextBtn.addEventListener('click', () => {
-    if(sendIdx < SEND_STEPS.length - 1){ sendIdx++; renderSend(); }
-  });
-  sendResetBtn.addEventListener('click', () => { sendIdx = 0; renderSend(); });
-
   // ---- 受信側：届いたデータから情報が1つずつ外される ----
   const RECV_STEPS = [
-    { layer:1, caption:'ネットワークインタフェース層で、電気信号を受け取り、もとのデータの形に戻します。', chips:['frame','ip','tcp'] },
-    { layer:2, caption:'インターネット層で、宛先IPアドレスを確認し、自分宛てのデータだとわかります。', chips:['ip','tcp'] },
-    { layer:3, caption:'トランスポート層で、付けられた番号を確認します。', chips:['tcp'] },
-    { layer:4, caption:'アプリケーション層に、もとのデータが届きました！', chips:[] }
+    { layer:2, chips:['ip','tcp'],         caption:(n)=> `インターネット層で、宛先IPアドレスを確認し、${n}つとも自分宛てのパケットだとわかります。` },
+    { layer:3, chips:['tcp'],              caption:()=> 'トランスポート層で、付けられた番号を確認します。届いた順番が元の順番と違うときは、ここで並べ替えます。' },
+    { layer:4, chips:[],                   caption:()=> 'アプリケーション層で、番号の順番通りに並べ替えて、元のデータに組み立て直しました！' }
   ];
+  const RECV_PLACEHOLDER = 'ネットワークインタフェース層まで進んで送信すると、ここに届いたデータが表示されます。';
+  const RECV_TRANSIT_HINT = '「▶ 次へ」ボタンを押すと、パケットがネットワークを通って届く様子を確認できます。';
+
+  const sendCaption = document.getElementById('encSendCaption');
   const recvCaption = document.getElementById('encRecvCaption');
-  const recvPacket = document.getElementById('encRecvPacket');
-  const recvNextBtn = document.getElementById('encRecvNextBtn');
-  const recvResetBtn = document.getElementById('encRecvResetBtn');
-  let recvIdx = 0;
+  const nextBtn = document.getElementById('encNextBtn');
+  const prevBtn = document.getElementById('encPrevBtn');
+  const resetBtn = document.getElementById('encResetBtn');
 
-  function renderRecv(){
-    const step = RECV_STEPS[recvIdx];
-    const data = (dataInput.value || '').trim() || 'こんにちは';
-    recvCaption.textContent = step.caption;
-    highlightLayer(recvLayerRows, step.layer);
-    renderPacket(recvPacket, data, step.chips);
-    renderSignalView(data, step.layer, recvBinaryLabel, recvBinaryText, recvWaveform);
-    recvNextBtn.disabled = recvIdx >= RECV_STEPS.length - 1;
+  // ---- ネットワーク伝送（送信側の最後と受信側の最初の間に入る「輸送」ステップ） ----
+  const transitArea = document.getElementById('encTransitArea');
+  const transitCaption = document.getElementById('encTransitCaption');
+  const lossToggle = document.getElementById('encLossToggle');
+  const track = document.getElementById('encTrack');
+  const transitLog = document.getElementById('encTransitLog');
+
+  function transitLogLine(text){
+    const line = document.createElement('div');
+    line.textContent = text;
+    transitLog.appendChild(line);
+    transitLog.scrollTop = transitLog.scrollHeight;
   }
-  recvNextBtn.addEventListener('click', () => {
-    if(recvIdx < RECV_STEPS.length - 1){ recvIdx++; renderRecv(); }
+
+  const TRANSIT_IDX = SEND_STEPS.length; // 送信側の最後の次、受信側の最初の前
+  const TOTAL_STEPS = SEND_STEPS.length + 1 + RECV_STEPS.length;
+  let idx = 0;
+
+  let transitSession = 0;
+  let arrived = [];          // { seq, data } 届いた順
+  let arrivalSeqOrder = [];  // 届いた順の seq 番号だけの配列
+  let transitComplete = false;
+  let transitSending = false;
+  let transitTotal = 0;
+
+  function resetTransit(){
+    transitSession++;
+    track.querySelectorAll('.packet').forEach(p => p.remove());
+    arrived = [];
+    arrivalSeqOrder = [];
+    transitComplete = false;
+    transitSending = false;
+    transitTotal = 0;
+    transitCaption.textContent = '送信の準備ができました。「▶ 次へ」を押して、パケットを送り出しましょう。';
+    transitLog.innerHTML = '';
+    renderRecvProgress();
+  }
+
+  // 受信側の図に、ここまでに届いたパケットを「届いた順」に上から並べて表示する
+  function renderRecvProgress(){
+    if(idx !== TRANSIT_IDX) return;
+    if(arrived.length === 0){
+      recvCaption.textContent = RECV_TRANSIT_HINT;
+      recvPacketRow.innerHTML = '';
+      updateLayerIndicator('recv', null);
+      return;
+    }
+    const segments = arrived.map(a => a.data);
+    const seqNumbers = arrived.map(a => a.seq);
+    recvCaption.textContent = transitComplete
+      ? `ネットワークインタフェース層で、宛先MACアドレスを確認し、${transitTotal}つのパケットを受け取りました。`
+      : `📬 ネットワークを通って、届いた順に上から表示しています（${arrived.length}/${transitTotal} 個）。`;
+    renderPacketRow(recvPacketRow, segments, ['frame','ip','tcp'], seqNumbers, undefined, transitTotal);
+    updateLayerIndicator('recv', 1);
+  }
+
+  function launchTransitPacket(mySession, seq, total, data, isRetransmit){
+    if(mySession !== transitSession) return;
+    const trackW = track.clientWidth || 400;
+    const packetW = 78;
+    const numLanes = Math.max(1, Math.min(4, total));
+    const laneH = 50;
+    const lane = (seq - 1) % numLanes;
+
+    const el = document.createElement('div');
+    el.className = 'packet' + (isRetransmit ? ' retrans' : '');
+    el.innerHTML = `Seq ${seq}/${total}<br>${data || '（空）'}`;
+    el.style.top = (10 + lane * laneH) + 'px';
+    el.style.left = '0px';
+    track.appendChild(el);
+
+    const willLose = lossToggle.checked && !isRetransmit && Math.random() < 0.4;
+
+    if(willLose){
+      const dur = 700 + Math.random() * 500;
+      el.style.transition = `left ${dur}ms linear`;
+      requestAnimationFrame(() => { el.style.left = Math.round(trackW * 0.5) + 'px'; });
+      setTimeout(() => {
+        if(mySession !== transitSession) return;
+        transitLogLine(`❌ パケット #${seq} がロストしました`);
+        el.style.transition = 'opacity 0.7s ease'; // left のトランジションを終え、ここからは消える演出のみ
+        el.classList.add('lost');
+        setTimeout(() => {
+          if(mySession !== transitSession) return;
+          el.remove();
+          transitLogLine(`🔁 パケット #${seq} を再送します`);
+          setTimeout(() => launchTransitPacket(mySession, seq, total, data, true), 300);
+        }, 800);
+      }, dur);
+    } else {
+      const dur = 1400 + Math.random() * 2200;
+      el.style.transition = `left ${dur}ms linear`;
+      requestAnimationFrame(() => { el.style.left = (trackW - packetW) + 'px'; });
+      setTimeout(() => {
+        if(mySession !== transitSession) return;
+        el.remove();
+        arriveTransitPacket(mySession, seq, total, data);
+      }, dur);
+    }
+  }
+
+  function arriveTransitPacket(mySession, seq, total, data){
+    if(mySession !== transitSession) return;
+    arrived.push({ seq, data });
+    arrivalSeqOrder.push(seq);
+    transitLogLine(`✅ パケット #${seq} が届きました`);
+    renderRecvProgress();
+    if(arrived.length < total){
+      transitCaption.textContent = `📬 ${arrived.length}/${total} 個のパケットが届きました…`;
+    } else {
+      transitComplete = true;
+      transitSending = false;
+      transitCaption.textContent = `✅ すべてのパケット（${total}個）が届きました。「次へ」を押して受信側の処理を確認しましょう。`;
+      renderRecvProgress();
+      updateNavButtons();
+    }
+  }
+
+  function startTransitSend(){
+    const fullData = (dataInput.value || '').trim() || DEFAULT_MSG;
+    const segments = splitMessage(fullData, SPLIT_SIZE);
+    const total = segments.length;
+    transitSession++;
+    const mySession = transitSession;
+    track.querySelectorAll('.packet').forEach(p => p.remove());
+    arrived = [];
+    arrivalSeqOrder = [];
+    transitComplete = false;
+    transitTotal = total;
+    transitSending = true;
+    transitCaption.textContent = `📤 ${total} 個のパケットを送信しています…`;
+    transitLog.innerHTML = '';
+    renderRecvProgress();
+    updateNavButtons();
+    segments.forEach((seg, i) => {
+      setTimeout(() => launchTransitPacket(mySession, i + 1, total, seg, false), i * 180);
+    });
+  }
+
+  function updateNavButtons(){
+    prevBtn.disabled = idx <= 0;
+    const atTransitBeforeComplete = (idx === TRANSIT_IDX && !transitComplete);
+    nextBtn.disabled = idx >= TOTAL_STEPS - 1 || (atTransitBeforeComplete && transitSending);
+  }
+
+  function render(){
+    const fullData = (dataInput.value || '').trim() || DEFAULT_MSG;
+    const inRecvPhase = idx > TRANSIT_IDX;
+    const inTransit = idx === TRANSIT_IDX;
+
+    // 送信側は、輸送・受信側に移ったあとも最後の状態のまま表示し続ける
+    const sendStep = SEND_STEPS[idx >= TRANSIT_IDX ? SEND_STEPS.length - 1 : idx];
+    const sendSegments = sendStep.chips.includes('tcp') ? splitMessage(fullData, SPLIT_SIZE) : [fullData];
+    sendCaption.textContent = sendStep.caption(sendSegments.length);
+    renderPacketRow(sendPacketRow, sendSegments, sendStep.chips);
+    // 受信側の処理に進んだあとは、表のハイライトは受信側だけに絞る
+    updateLayerIndicator('send', inRecvPhase ? null : sendStep.layer);
+
+    transitArea.style.display = inTransit ? 'block' : 'none';
+
+    if(inRecvPhase){
+      const recvStep = RECV_STEPS[idx - TRANSIT_IDX - 1];
+      let recvSegments = recvStep.chips.includes('tcp') ? splitMessage(fullData, SPLIT_SIZE) : [fullData];
+      let seqNumbers = null;
+      if(recvSegments.length > 1 && arrivalSeqOrder.length === recvSegments.length){
+        // 届いた順に並べ替えて表示する（ラベルは元の番号のまま）
+        seqNumbers = arrivalSeqOrder;
+        recvSegments = arrivalSeqOrder.map(seq => recvSegments[seq - 1]);
+      }
+      recvCaption.textContent = recvStep.caption(recvSegments.length);
+      renderPacketRow(recvPacketRow, recvSegments, recvStep.chips, seqNumbers);
+      updateLayerIndicator('recv', recvStep.layer);
+    } else if(inTransit){
+      renderRecvProgress();
+    } else {
+      recvCaption.textContent = RECV_PLACEHOLDER;
+      recvPacketRow.innerHTML = '';
+      updateLayerIndicator('recv', null);
+    }
+
+    updateNavButtons();
+  }
+
+  nextBtn.addEventListener('click', () => {
+    if(idx === TRANSIT_IDX && !transitComplete){
+      if(!transitSending) startTransitSend();
+      return;
+    }
+    if(idx >= TOTAL_STEPS - 1) return;
+    const enteringTransit = (idx === TRANSIT_IDX - 1);
+    idx++;
+    if(enteringTransit) resetTransit();
+    render();
   });
-  recvResetBtn.addEventListener('click', () => { recvIdx = 0; renderRecv(); });
+  prevBtn.addEventListener('click', () => {
+    if(idx <= 0) return;
+    if(idx === TRANSIT_IDX) transitSession++; // 輸送アニメーションが進行中なら中断する
+    idx--;
+    render();
+  });
+  resetBtn.addEventListener('click', () => { idx = 0; resetTransit(); render(); });
+  dataInput.addEventListener('input', () => { idx = 0; resetTransit(); render(); });
 
-  dataInput.addEventListener('input', () => { renderSend(); renderRecv(); });
-
-  renderSend();
-  renderRecv();
+  resetTransit();
+  render();
 })();
 
 /* ============================================================ */
@@ -1728,10 +1830,11 @@
       const tr = document.createElement('tr');
       const isDown = down.has(id);
       const nh = nextHop[id];
+      const nhLabel = nh ? (NODES[nh] ? NODES[nh].label : nh) : null;
       tr.innerHTML = `
         <td>${id}</td>
         <td>${isDown ? '<span class="rt-down">故障中</span>' : '稼働中'}</td>
-        <td>${isDown ? '—' : (nh ? nh : '<span class="rt-unreachable">経路なし</span>')}</td>`;
+        <td>${isDown ? '—' : (nhLabel ? nhLabel : '<span class="rt-unreachable">経路なし</span>')}</td>`;
       routeTableBody.appendChild(tr);
     });
   }
@@ -1797,7 +1900,7 @@
       dot.style.top = from.y + 'px';
       diagram.appendChild(dot);
     }
-    log(`➡️ ${path[i]} → ${path[i+1]} へ転送`);
+    log(`➡️ ${NODES[path[i]].label} → ${NODES[path[i+1]].label} へ転送`);
 
     const dur = 700;
     requestAnimationFrame(() => {
@@ -1826,11 +1929,11 @@
     const { path, ok } = buildPath();
     if(!ok){
       highlightPath(path);
-      log(`❌ 経路が見つかりません（${path[path.length-1]} で行き止まりです）`);
+      log(`❌ 経路が見つかりません（${NODES[path[path.length-1]].label} で行き止まりです）`);
       return;
     }
     highlightPath(path);
-    log(`📨 PC-A から PC-B への経路: ${path.join(' → ')}`);
+    log(`📨 PC-A から PC-B への経路: ${path.map(id => NODES[id].label).join(' → ')}`);
     animatePacket(mySession, path, 0);
   });
 
@@ -2019,10 +2122,11 @@
       const isDown = down2.has(id);
       const nh = nextHop[id];
       const d = dist[id];
+      const nhLabel = nh ? (NODES2[nh] ? NODES2[nh].label : nh) : null;
       tr.innerHTML = `
         <td>${id}</td>
         <td>${isDown ? '<span class="rt-down">故障中</span>' : '稼働中'}</td>
-        <td>${isDown ? '—' : (nh ? nh : '<span class="rt-unreachable">経路なし</span>')}</td>
+        <td>${isDown ? '—' : (nhLabel ? nhLabel : '<span class="rt-unreachable">経路なし</span>')}</td>
         <td>${isDown || d === Infinity ? '<span class="rt-unreachable">—</span>' : d + ' ms'}</td>`;
       routeTableBody2.appendChild(tr);
     });
@@ -2089,7 +2193,7 @@
       dot.style.top = from.y + 'px';
       diagram2.appendChild(dot);
     }
-    log2(`➡️ ${path[i]} → ${path[i+1]} へ転送`);
+    log2(`➡️ ${NODES2[path[i]].label} → ${NODES2[path[i+1]].label} へ転送`);
 
     const dur = 700;
     requestAnimationFrame(() => {
@@ -2118,15 +2222,15 @@
     const { path, ok } = buildPath2();
     if(!ok){
       highlightPath2(path);
-      log2(`❌ 経路が見つかりません（${path[path.length-1]} で行き止まりです）`);
+      log2(`❌ 経路が見つかりません（${NODES2[path[path.length-1]].label} で行き止まりです）`);
       return;
     }
     highlightPath2(path);
-    log2(`📨 最も速い経路: ${path.join(' → ')}（${path.length - 1} ホップ、合計 ${pathCost(path)} ms）`);
+    log2(`📨 最も速い経路: ${path.map(id => NODES2[id].label).join(' → ')}（${path.length - 1} ホップ、合計 ${pathCost(path)} ms）`);
 
     const hopPath = computeHopPath();
     if(hopPath && hopPath.join('>') !== path.join('>')){
-      log2(`🔎 参考：ホップ数だけなら ${hopPath.join(' → ')}（${hopPath.length - 1} ホップ）ですが、合計 ${pathCost(hopPath)} ms かかり、こちらの方が遅くなります`);
+      log2(`🔎 参考：ホップ数だけなら ${hopPath.map(id => NODES2[id].label).join(' → ')}（${hopPath.length - 1} ホップ）ですが、合計 ${pathCost(hopPath)} ms かかり、こちらの方が遅くなります`);
     }
     animatePacket2(mySession, path, 0);
   });
@@ -2152,213 +2256,6 @@
   refresh2();
 })();
 
-/* ============================================================ */
-/* ② パケット分割・並べ替え・再送 */
-/* ============================================================ */
-(function(){
-  "use strict";
-
-  const msgInput = document.getElementById('pkMsgInput');
-  const packetSizeSel = document.getElementById('pkPacketSize');
-  const srcInput = document.getElementById('pkSrcInput');
-  const dstInput = document.getElementById('pkDstInput');
-  const lossToggle = document.getElementById('pkLossToggle');
-  const buildBtn = document.getElementById('pkBuildBtn');
-  const sendBtn = document.getElementById('pkSendBtn');
-  const track = document.getElementById('pkTrack');
-  const logArea = document.getElementById('pkLogArea');
-  const packetsArea = document.getElementById('pkPacketsArea');
-  const trayArea = document.getElementById('pkTrayArea');
-  const reassembleBtn = document.getElementById('pkReassembleBtn');
-  const resultBox = document.getElementById('pkResultBox');
-  const srcLabel = document.getElementById('pkSrcLabel');
-  const dstLabel = document.getElementById('pkDstLabel');
-
-  function updateNodeLabels(){
-    srcLabel.textContent = (srcInput.value || '').trim() || 'PC-A';
-    dstLabel.textContent = (dstInput.value || '').trim() || 'PC-B';
-  }
-
-  let session = 0;
-  let arrived = [];
-  let builtPackets = [];
-
-  function log(text){
-    const line = document.createElement('div');
-    line.textContent = text;
-    logArea.appendChild(line);
-    logArea.scrollTop = logArea.scrollHeight;
-  }
-
-  function clearLog(){
-    logArea.innerHTML = '';
-  }
-
-  function splitMessage(msg, size){
-    const chars = Array.from(msg);
-    const chunks = [];
-    for(let i = 0; i < chars.length; i += size){
-      chunks.push(chars.slice(i, i + size).join(''));
-    }
-    return chunks.length ? chunks : [''];
-  }
-
-  function launchPacket(mySession, seq, total, data, isRetransmit){
-    if(mySession !== session) return;
-    const trackW = track.clientWidth || 400;
-    const packetW = 78;
-    const numLanes = Math.max(1, Math.min(4, total));
-    const laneH = 50;
-    const lane = (seq - 1) % numLanes;
-
-    const el = document.createElement('div');
-    el.className = 'packet' + (isRetransmit ? ' retrans' : '');
-    el.innerHTML = `Seq ${seq}/${total}<br>${data || '（空）'}`;
-    el.style.top = (10 + lane * laneH) + 'px';
-    el.style.left = '0px';
-    track.appendChild(el);
-
-    const willLose = lossToggle.checked && !isRetransmit && Math.random() < 0.3;
-
-    if(willLose){
-      const dur = 900 + Math.random() * 700;
-      el.style.transition = `left ${dur}ms linear`;
-      requestAnimationFrame(() => { el.style.left = Math.round(trackW * 0.5) + 'px'; });
-      setTimeout(() => {
-        if(mySession !== session) return;
-        el.classList.add('lost');
-        log(`❌ パケット #${seq} がロストしました`);
-        setTimeout(() => {
-          if(mySession !== session) return;
-          el.remove();
-          log(`🔁 パケット #${seq} を再送します`);
-          setTimeout(() => launchPacket(mySession, seq, total, data, true), 300);
-        }, 350);
-      }, dur);
-    } else {
-      const dur = 1400 + Math.random() * 2200;
-      el.style.transition = `left ${dur}ms linear`;
-      requestAnimationFrame(() => { el.style.left = (trackW - packetW) + 'px'; });
-      setTimeout(() => {
-        if(mySession !== session) return;
-        el.remove();
-        arrivePacket(seq, total, data);
-      }, dur);
-    }
-  }
-
-  function arrivePacket(seq, total, data){
-    arrived.push({ seq, data });
-    log(`✅ パケット #${seq} が届きました`);
-
-    if(trayArea.dataset.empty === '1'){
-      trayArea.innerHTML = '';
-      trayArea.dataset.empty = '0';
-    }
-    const chip = document.createElement('div');
-    chip.className = 'tray-chip';
-    chip.textContent = `#${seq} 「${data}」`;
-    trayArea.appendChild(chip);
-
-    if(arrived.length >= total){
-      log(`📬 全${total}パケットの受信が完了しました`);
-      reassembleBtn.disabled = false;
-    }
-  }
-
-  function renderPacketCards(packets){
-    packetsArea.innerHTML = '';
-    packets.forEach(p => {
-      const card = document.createElement('div');
-      card.className = 'packet-card';
-      card.innerHTML = `
-        <div class="pc-head">パケット #${p.seq}</div>
-        <table>
-          <tr><td class="pc-label">宛先</td><td class="pc-data">${p.dst}</td></tr>
-          <tr><td class="pc-label">送信元</td><td class="pc-data">${p.src}</td></tr>
-          <tr><td class="pc-label">シーケンス番号</td><td class="pc-data">${p.seq} / ${p.total}</td></tr>
-          <tr><td class="pc-label">データ</td><td class="pc-data">${p.data || '（空）'}</td></tr>
-        </table>`;
-      packetsArea.appendChild(card);
-    });
-  }
-
-  function resetSendState(){
-    track.querySelectorAll('.packet').forEach(p => p.remove());
-    trayArea.innerHTML = '<span style="color:#999; font-size:14px;">まだパケットが届いていません</span>';
-    trayArea.dataset.empty = '1';
-    reassembleBtn.disabled = true;
-    resultBox.style.display = 'none';
-    resultBox.textContent = '';
-    clearLog();
-  }
-
-  function invalidateBuild(){
-    if(builtPackets.length === 0) return;
-    builtPackets = [];
-    packetsArea.innerHTML = '<span style="color:#999; font-size:14px;">まだパケットが作成されていません</span>';
-    sendBtn.disabled = true;
-    resetSendState();
-  }
-
-  buildBtn.addEventListener('click', () => {
-    const msg = (msgInput.value || '').trim() || 'サンプルメッセージ';
-    const size = Number(packetSizeSel.value);
-    const src = (srcInput.value || '').trim() || 'PC-A';
-    const dst = (dstInput.value || '').trim() || 'PC-B';
-    const chunks = splitMessage(msg, size);
-    const total = chunks.length;
-
-    builtPackets = chunks.map((data, i) => ({ seq: i + 1, total, data, src, dst }));
-    renderPacketCards(builtPackets);
-    sendBtn.disabled = false;
-    resetSendState();
-    log(`📦 メッセージ「${msg}」から ${total} 個のパケットを作成しました`);
-  });
-
-  sendBtn.addEventListener('click', () => {
-    if(builtPackets.length === 0) return;
-    session++;
-    const mySession = session;
-    resetSendState();
-    arrived = [];
-
-    const total = builtPackets[0].total;
-    log(`📤 作成した ${total} 個のパケットを送信します`);
-
-    builtPackets.forEach((p, i) => {
-      setTimeout(() => launchPacket(mySession, p.seq, p.total, p.data, false), i * 180);
-    });
-  });
-
-  [msgInput, packetSizeSel, srcInput, dstInput].forEach(el => {
-    el.addEventListener('input', invalidateBuild);
-    el.addEventListener('change', invalidateBuild);
-  });
-  [srcInput, dstInput].forEach(el => {
-    el.addEventListener('input', updateNodeLabels);
-    el.addEventListener('change', updateNodeLabels);
-  });
-  updateNodeLabels();
-
-  reassembleBtn.addEventListener('click', () => {
-    const sorted = [...arrived].sort((a, b) => a.seq - b.seq);
-    trayArea.innerHTML = '';
-    sorted.forEach(p => {
-      const chip = document.createElement('div');
-      chip.className = 'tray-chip sorted';
-      chip.textContent = `#${p.seq} 「${p.data}」`;
-      trayArea.appendChild(chip);
-    });
-    const message = sorted.map(p => p.data).join('');
-    resultBox.textContent = `🎉 復元されたメッセージ： ${message}`;
-    resultBox.style.display = 'block';
-    log('🔀 シーケンス番号順に並べ替えて、元のメッセージを復元しました');
-  });
-
-  resetSendState();
-  log('「①パケットを作成する」から始めましょう。');
-})();
 </script>
 
 <script>
@@ -2388,8 +2285,8 @@
   const CANVAS_W = 900, CANVAS_H = 560;
   const SIZE = {pc:{w:100,h:80}, server:{w:100,h:80}, switch:{w:100,h:80}, router:{w:100,h:80}, onu:{w:100,h:80}, ap:{w:100,h:80}};
   const ICONS = {pc:'🖥️', server:'🗄️', switch:'🔀', router:'📡', onu:'🌐', ap:'📶'};
-  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
-  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチ・ルーターは複数ポートを持つ
+  const LABELS = {pc:'PC', server:'サーバー', switch:'スイッチングハブ', router:'ルーター', onu:'ONU', ap:'アクセスポイント'};
+  // PC/サーバー/ONU/APはポート(NIC)が1つ、スイッチングハブ・ルーターは複数ポートを持つ
   const PORTS_COUNT = {pc:1, server:1, switch:4, router:4, onu:1, ap:1};
   function portOffsets(type, sz){
     if(PORTS_COUNT[type]===4){
@@ -2515,7 +2412,7 @@
         } else if(d.type==='pc' || d.type==='server'){
           dot.title = 'ポート: '+(d.ip || '未設定');
         } else {
-          dot.title = 'ポート'+(pi+1)+'（スイッチは全ポートが同じネットワークになります）';
+          dot.title = 'ポート'+(pi+1)+'（スイッチングハブは全ポートが同じネットワークになります）';
         }
         if(state.pendingPort && state.pendingPort.deviceId===d.id && state.pendingPort.port===pi){
           dot.classList.add('pending');
@@ -2656,8 +2553,19 @@
     }
   }
 
+  function portHasCable(deviceId, port){
+    return state.cables.some(c =>
+      (c.a.deviceId===deviceId && c.a.port===port) ||
+      (c.b.deviceId===deviceId && c.b.port===port)
+    );
+  }
+
   function onPortClick(deviceId, port){
     if(state.mode==='cable'){
+      if(portHasCable(deviceId, port)){
+        alert('このポートにはすでにケーブルが接続されています。\n別のケーブルをつなぐには、先に削除モードで一度取り外してください。');
+        return;
+      }
       if(!state.pendingPort){
         state.pendingPort = {deviceId, port};
         render();
@@ -2683,7 +2591,7 @@
     if(!dev){ state.selected=null; panel.innerHTML=''; return; }
 
     if(dev.type==='switch'){
-      panel.innerHTML = '<div class="devtitle">🔀 スイッチ</div><p class="hint">スイッチには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
+      panel.innerHTML = '<div class="devtitle">🔀 スイッチングハブ</div><p class="hint">スイッチングハブには設定項目がありません。つながっている機器をすべて同じネットワークにまとめる働きをします。</p>';
       return;
     }
 
@@ -2693,7 +2601,7 @@
     }
 
     if(dev.type==='ap'){
-      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチやルーターとつなぎます。</p>';
+      panel.innerHTML = '<div class="devtitle">📶 アクセスポイント</div><p class="hint">アクセスポイントには設定項目がありません。本来はスマートフォンなどと無線(Wi-Fi)でつながる機器ですが、このシミュレーターではケーブルでスイッチングハブやルーターとつなぎます。</p>';
       return;
     }
 
@@ -2919,14 +2827,15 @@
   function loadMission(key){
     clearAll();
     if(key==='m1'){
-      // お題1: ケーブルが1本抜けている(スイッチ-ルーター間)
-      const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
-      const sw1 = newDevice('switch', 220, 120);
-      const rt1 = newDevice('router', 380, 110);
+      // お題1: ケーブルが1本抜けている(スイッチングハブ-ルーター間)
+      // 画面を横スクロールしなくても全機器が見えるよう、横幅600px程度に収めて配置する
+      const pc1 = newDevice('pc', 20, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.1';
+      const sw1 = newDevice('switch', 140, 120);
+      const rt1 = newDevice('router', 260, 110);
       rt1.ports[3] = {ip:'192.168.1.1', mask:'255.255.255.0'}; // 左ポート: ネットワーク1側
       rt1.ports[1] = {ip:'192.168.2.1', mask:'255.255.255.0'}; // 右ポート: ネットワーク2側
-      const sw2 = newDevice('switch', 560, 120);
-      const sv1 = newDevice('server', 700, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
+      const sw2 = newDevice('switch', 380, 120);
+      const sv1 = newDevice('server', 500, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
       state.devices.push(pc1, sw1, rt1, sw2, sv1);
       state.cables.push(
         {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:3}},
@@ -2937,7 +2846,7 @@
       showMissionNote('お題1：PC → サーバー 間で通信診断をしてみましょう。原因を見つけて、必要なケーブルを追加してください。');
       setTimeout(()=>{ document.getElementById('s3_srcSelect').value=pc1.id; document.getElementById('s3_dstSelect').value=sv1.id; },0);
     } else if(key==='m2'){
-      // お題2: 同じスイッチにつながっているのにサブネットマスクが違う
+      // お題2: 同じスイッチングハブにつながっているのにサブネットマスクが違う
       const pc1 = newDevice('pc', 100, 150); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='';
       const pc2 = newDevice('pc', 100, 280); pc2.ip='192.168.1.20'; pc2.mask='255.255.0.0'; pc2.gateway=''; // わざと違うマスク
       const sw1 = newDevice('switch', 300, 215);
@@ -2946,17 +2855,18 @@
         {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:0}},
         {id:'c'+(state.nextId++), a:{deviceId:pc2.id,port:0}, b:{deviceId:sw1.id,port:2}}
       );
-      showMissionNote('お題2：PC1 → PC2 間で通信診断をしてみましょう。同じスイッチにつながっているのに、なぜか失敗します。設定を見直してください。');
+      showMissionNote('お題2：PC1 → PC2 間で通信診断をしてみましょう。同じスイッチングハブにつながっているのに、なぜか失敗します。設定を見直してください。');
       setTimeout(()=>{ document.getElementById('s3_srcSelect').value=pc1.id; document.getElementById('s3_dstSelect').value=pc2.id; },0);
     } else if(key==='m3'){
       // お題3: デフォルトゲートウェイの設定ミス
-      const pc1 = newDevice('pc', 60, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.99'; // わざと間違い
-      const sw1 = newDevice('switch', 220, 120);
-      const rt1 = newDevice('router', 380, 110);
+      // 画面を横スクロールしなくても全機器が見えるよう、横幅600px程度に収めて配置する
+      const pc1 = newDevice('pc', 20, 120); pc1.ip='192.168.1.10'; pc1.mask='255.255.255.0'; pc1.gateway='192.168.1.99'; // わざと間違い
+      const sw1 = newDevice('switch', 140, 120);
+      const rt1 = newDevice('router', 260, 110);
       rt1.ports[3] = {ip:'192.168.1.1', mask:'255.255.255.0'};
       rt1.ports[1] = {ip:'192.168.2.1', mask:'255.255.255.0'};
-      const sw2 = newDevice('switch', 560, 120);
-      const sv1 = newDevice('server', 700, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
+      const sw2 = newDevice('switch', 380, 120);
+      const sv1 = newDevice('server', 500, 120); sv1.ip='192.168.2.10'; sv1.mask='255.255.255.0'; sv1.gateway='192.168.2.1';
       state.devices.push(pc1, sw1, rt1, sw2, sv1);
       state.cables.push(
         {id:'c'+(state.nextId++), a:{deviceId:pc1.id,port:0}, b:{deviceId:sw1.id,port:3}},
